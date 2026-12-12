@@ -8,12 +8,25 @@ It also tracks each application's status and makes a status-only summary to shar
 
 ## How it works (prototype)
 
-- Single static page (`index.html`), no build step, no server.
-- All data is encrypted in the browser (AES-256-GCM, key derived from the user's passcode with PBKDF2, 310k iterations) and stored in IndexedDB. Nothing leaves the device.
+- Static site (`index.html`, `js/`), no build step, no server.
+- All data is encrypted in the browser (AES-256-GCM, key derived from the user's passcode with PBKDF2-SHA256, 600k iterations) and stored in IndexedDB. Nothing leaves the device unless the person makes a backup.
 - Voice input uses the browser's speech recognition (Chrome, Edge, Safari) and reads questions aloud with speech synthesis.
 - The app does **not** submit to agencies. It prepares answers and packets and links to each agency's official application.
 
-Program requirements were checked against official DOR, DSS, DESE, DHSS, SSA and SLHA pages on 2026-12-12. They change: re-check before relying on them (see `P` in `index.html`).
+Program requirements were checked against official DOR, DSS, DESE, DHSS, SSA and SLHA pages on 2026-12-12. They change: re-check before relying on them (see `P` in `js/app.js`).
+
+## Backups
+
+- **Backup file:** the Privacy and backup page saves an encrypted `.json` file. Restore it from the passcode screen on any device.
+- **Google Drive (optional):** the same encrypted file is saved to the person's own Drive app folder. See [docs/google-drive-setup.md](docs/google-drive-setup.md).
+
+## Languages
+
+English is built in. All text goes through `t()`, so adding Spanish means adding one file. See [locales/README.md](locales/README.md).
+
+## Hosting
+
+Any static host works. Cloudflare Pages is free with a private repo, and `_headers` sets a strict Content Security Policy there. GitHub Pages is free for public repos. Set the build command to none and the output directory to `/`.
 
 ## Run locally
 
@@ -21,7 +34,6 @@ Open `index.html` through any static server, for example `python3 -m http.server
 
 ## Roadmap
 
-- Move UI text into a translation file so Spanish and other languages can be added.
+- Spanish translation (the layer is in place).
 - Caseworker mode for nonprofit teams (client list, consented access).
-- Optional encrypted sync/backup to the user's own Google Drive.
 - Fill official PDF forms where agencies publish fillable PDFs.
