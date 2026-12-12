@@ -4,7 +4,7 @@ English is built in. To add a language (Spanish shown):
 
 1. Generate the list of strings:
    `node tools/extract-strings.mjs > locales/template.json`
-2. Create `locales/es.js`:
+2. Create `public/locales/<code>.js`:
    ```js
    LOCALES.es = {
      name: 'Español',     // shown in the language menu
@@ -17,7 +17,7 @@ English is built in. To add a language (Spanish shown):
    };
    ```
    Keep `{placeholders}` and any `<b>`/`<a>` tags exactly as they are.
-3. Add `<script src="locales/es.js"></script>` to `index.html`, before `js/app.js`.
+3. Add `<script src="locales/es.js"></script>` to `public/index.html`, before `js/app.js`.
 
 Any string without a translation shows in English, so a partial file is safe.
 A language menu appears in the header once there is more than one language.

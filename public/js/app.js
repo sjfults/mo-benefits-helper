@@ -222,6 +222,38 @@ function attention(c){const why=[];const td=today();
  if(c.sent&&daysAgo(c.sent)>=14)why.push(t('No update in {n} days',{n:daysAgo(c.sent)}));
  return why}
 
+/* ---------- live sync (optional; needs the Worker API in src/worker.js) ----------
+ * Same locked update codes as above, delivered through a mailbox on the
+ * server instead of copy and paste. The server stores only ciphertext.
+ */
+const hexHash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',typeof s==='string'?enc.encode(s):s))].map(x=>x.toString(16).padStart(2,'0')).join('');
+function buildPayload(ids,inc,phone){return {v:1,cid:S.clientId,name:name()||t('Client'),phone:phone?S.profile.phone||'':'',sent:new Date().toISOString(),apps:ids.map(id=>{const a=appOf(id);return {id,status:a.status,next:a.next,nextDate:a.nextDate,conf:inc?a.conf:''}})}}
+function importUpdate(u,slot){if(!u||!u.cid)throw new Error('bad');const old=S.cw.clients[u.cid];if(old&&old.sent>=u.sent)return false;S.cw.clients[u.cid]={...(old||{}),name:u.name,phone:u.phone,apps:u.apps,sent:u.sent,received:new Date().toISOString(),...(slot?{slot}:{})};return true}
+const Live=(()=>{let ok=null,pushT=null,pullT=null,checking=false;
+ const avail=()=>ok===true;
+ async function probe(){if(ok!==null)return ok;try{const r=await fetch('/api/health',{cache:'no-store'});ok=r.ok&&(await r.json()).sync===true}catch{ok=false}return ok}
+ const mboxOf=code=>hexHash(parseCwCode(code).pub);
+ async function register(){if(!S||!S.cw||!avail())return false;if(!S.cw.token)S.cw.token=b64u(crypto.getRandomValues(new Uint8Array(32)));const mb=await mboxOf(S.cw.code);
+  const r=await fetch(`/api/mailbox/${mb}`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({tokenHash:await hexHash(S.cw.token)})});if(r.ok){S.cw.live=true;S.cw.mbox=mb;save()}return r.ok}
+ async function send(cw){S.clientId=S.clientId||uid();const ids=P.map(p=>p.id).filter(id=>appOf(id).status!=='Not started');const mb=await mboxOf(cw.code);
+  const pkg=await sealUpdate(cw.code,buildPayload(ids,cw.conf,cw.phone));
+  const r=await fetch(`/api/mailbox/${mb}/updates`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slot:await hexHash(S.clientId+':'+mb),pkg})});
+  cw.err=r.ok?'':r.status===404?'notlive':'failed';if(r.ok)cw.lastSent=new Date().toISOString();return r.ok}
+ async function pushAll(){if(!avail()||demo||!S||!S.caseworkers)return;for(const cw of S.caseworkers.filter(c=>c.live)){try{await send(cw)}catch{cw.err='failed'}}save()}
+ async function pull(){if(!avail()||!S||!S.cw||!S.cw.live||checking)return 0;checking=true;let n=0;
+  try{const r=await fetch(`/api/mailbox/${S.cw.mbox}/updates?since=${S.cw.since||0}`,{headers:{authorization:'Bearer '+S.cw.token},cache:'no-store'});
+   if(r.status===404||r.status===403){S.cw.live=false;save();return 0}if(!r.ok)return 0;const j=await r.json();
+   for(const it of j.items){try{if(importUpdate(await openUpdate(it.pkg),it.slot))n++}catch{}}
+   S.cw.since=j.now-5*60e3; // KV lists can lag a little, so look back a few minutes; older copies are ignored
+   S.cw.checked=new Date().toISOString();save()}catch{}finally{checking=false}return n}
+ async function forget(slot){if(!avail()||!S.cw||!S.cw.live||!slot)return;try{await fetch(`/api/mailbox/${S.cw.mbox}/updates/${slot}`,{method:'DELETE',headers:{authorization:'Bearer '+S.cw.token}})}catch{}}
+ function changed(){clearTimeout(pushT);pushT=setTimeout(pushAll,1500)}
+ function watch(){if(pullT&&location.hash==='#caseload')return;clearInterval(pullT);pullT=null;if(location.hash!=='#caseload'||!S||!S.cw||!S.cw.live)return;const go=()=>pull().then(n=>{if(n){toast(t('{n} new updates',{n}));route()}else if(location.hash==='#caseload'){const el=$('#liveChecked');if(el)el.textContent=fmtTime(S.cw.checked)}});go();pullT=setInterval(()=>{if(location.hash!=='#caseload'||!S){clearInterval(pullT);pullT=null;return}go()},60e3)}
+ function stop(){clearInterval(pullT);pullT=null}
+ return {probe,avail,register,send,pushAll,pull,forget,changed,watch,stop};
+})();
+Live.probe().then(v=>{if(v&&S&&['#share','#caseload'].includes(location.hash))route()});
+
 /* ---------- voice ---------- */
 let dict=null,SR=window.SpeechRecognition||window.webkitSpeechRecognition,cur=null;
 const voiceOK=()=>!!(dict||SR);
@@ -338,7 +370,10 @@ V.share=()=>{const roles=[N('Caseworker'),N('Family member'),N('Friend'),N('Lega
  ${cws.length?`<label for="cwPick">${esc(t('Caseworker'))}</label><select id="cwPick">${cws.map((c,i)=>`<option value="${i}">${esc(c.label||t('Caseworker'))}</option>`).join('')}<option value="new">${esc(t('Someone new…'))}</option></select>`:''}
  <div id="cwNewBox"${cws.length?' class="hidden"':''} style="margin-top:10px"><label for="cwCode">${esc(t('Caseworker code'))}</label><textarea id="cwCode" placeholder="CW1.…" style="min-height:60px"></textarea></div>
  <label style="font-weight:400;display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="shPhone" style="width:22px;min-height:22px"> ${esc(t('Include my phone number so they can call me'))}</label>
- <div class="row" style="margin-top:14px"><button class="pri" id="cwMake">${esc(t('Make secure update code'))}</button></div><div id="cwOut"></div></div></section>
+ ${Live.avail()?`<label style="font-weight:400;display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="cwLive" checked style="width:22px;min-height:22px"> ${esc(t('Keep this caseworker updated automatically whenever my applications change'))}</label>`:''}
+ <div class="row" style="margin-top:14px"><button class="pri" id="cwMake">${esc(Live.avail()?t('Connect and send update'):t('Make secure update code'))}</button></div><div id="cwOut"></div>
+ ${cws.length?`<h3 style="margin-top:20px">${esc(t('Your caseworkers'))}</h3><ul class="chk">${cws.map((c,i)=>`<li><b class="m">${c.live?'✓':'•'}</b><span class="sp"><b>${esc(c.label||t('Caseworker'))}</b><br><span class="hint">${c.live?(c.err==='notlive'?esc(t('Waiting for your caseworker to turn on live updates. Send them the update code for now.')):c.err?esc(t('The last automatic update did not go through. It will try again next time.')):esc(c.lastSent?t('Updates automatically · last sent {time}',{time:fmtTime(c.lastSent)}):t('Updates automatically'))):esc(t('Updates only when you send a code'))}</span></span>${Live.avail()?`<button class="sm" data-cwlive="${i}">${esc(c.live?t('Stop automatic updates'):t('Update automatically'))}</button>`:''}<button class="sm ghost" data-cwrm="${i}">${esc(t('Remove'))}</button></li>`).join('')}</ul>`:''}
+ </div></section>
  <section class="sec"><h2>${esc(t('Summary for family or a friend'))}</h2>
  <div class="card"><div class="f2"><div><label for="shWho">${esc(t('Who is it for?'))}</label><input id="shWho" placeholder="${esc(t('Like: my sister Dana'))}"></div><div><label for="shRole">${esc(t('Their role'))}</label><select id="shRole">${roles.map(r=>`<option value="${esc(r)}">${esc(t(r))}</option>`).join('')}</select></div></div>
  <p class="hint">${esc(t('This is plain text that anyone can read.'))}</p><div class="row" style="margin-top:10px"><button id="shMake">${esc(t('Make summary'))}</button></div></div>
@@ -353,7 +388,8 @@ V.caseload=()=>{if(!S.cw||!S.cw.on)return V.share();const cs=Object.entries(S.cw
  return `<h1>${esc(t('My caseload'))}</h1><p class="hint">${esc(S.cw.name)}${S.cw.org?' · '+esc(S.cw.org):''} · ${esc(t('{n} clients',{n:cs.length}))}</p>
  <div class="band"><div class="row"><div class="sp"><h2 style="margin:0">${esc(t('Needs attention'))}</h2><p style="margin:.3em 0 0">${att.length?esc(t('{n} clients need a follow-up.',{n:att.length})):esc(t('Nobody needs a follow-up right now.'))}</p></div></div>
   ${att.length?`<ul class="chk" style="margin-top:10px">${att.map(c=>`<li><b class="m no">!</b><span><button class="ghost sm" data-client="${esc(c.id)}" style="padding:0;min-height:0">${esc(c.name)}</button><br><span class="hint">${c.why.map(esc).join(' · ')}</span></span></li>`).join('')}</ul>`:''}</div>
- <section class="sec"><h2>${esc(t('Add or update a client'))}</h2><div class="card"><label for="upkg">${esc(t('Paste the update code your client sent'))}</label><textarea id="upkg" placeholder="MOBH1.…" style="min-height:70px"></textarea><div class="row" style="margin-top:10px"><button class="pri" id="cwImport">${esc(t('Open update'))}</button></div></div></section>
+ ${Live.avail()?`<p class="note">${S.cw.live?`${esc(t('Live updates are on. New updates from clients appear here by themselves.'))} ${esc(t('Last checked:'))} <span id="liveChecked">${esc(fmtTime(S.cw.checked))}</span> <button class="sm" id="livePull">${esc(t('Check now'))}</button>`:`${esc(t('Turn on live updates so clients’ updates arrive here without copy and paste.'))} <button class="sm pri" id="liveOn">${esc(t('Turn on live updates'))}</button>`}</p>`:''}
+ <section class="sec"><h2>${esc(t('Add an update by hand'))}</h2><div class="card"><label for="upkg">${esc(t('Paste the update code your client sent'))}</label><textarea id="upkg" placeholder="MOBH1.…" style="min-height:70px"></textarea><div class="row" style="margin-top:10px"><button class="pri" id="cwImport">${esc(t('Open update'))}</button></div></div></section>
  <section class="sec"><h2>${esc(t('Clients'))}</h2>${cs.length?`<input id="caseQ" type="search" placeholder="${esc(t('Search by name'))}" aria-label="${esc(t('Search by name'))}" value="${esc(caseQ)}" style="max-width:360px;margin-bottom:12px">
   <div class="scroll"><table class="stack"><thead><tr><th>${esc(t('Client'))}</th><th>${esc(t('Applications'))}</th><th>${esc(t('Next step'))}</th><th>${esc(t('Last update'))}</th></tr></thead><tbody>${shown.map(c=>{const n=nextOf(c);return `<tr><td><button class="ghost sm" data-client="${esc(c.id)}" style="padding:0;min-height:0;text-align:start"><b>${esc(c.name)}</b></button>${c.why.length?' <span class="pill bad">!</span>':''}</td><td>${(c.apps||[]).filter(a=>a.status!=='Not started').map(a=>{const pr=P.find(p=>p.id===a.id);return `<span class="pill ${statPill(a.status)}" title="${esc(t(a.status))}">${esc(pr?t(pr.name).replace(/ \(.*/,''):a.id)}: ${esc(t(a.status))}</span>`}).join(' ')}</td><td>${n?`${esc(n.next||'')} ${esc(fmtDate(n.nextDate))}`:'—'}</td><td>${esc(c.sent?fmtDate(c.sent.slice(0,10)):'')}</td></tr>`}).join('')}</tbody></table></div>`:`<p class="note">${esc(t('No clients yet. Give clients your caseworker code below; when they send you an update code, paste it above.'))}</p>`}</section>
  <section class="sec"><h2>${esc(t('Your caseworker code'))}</h2><p style="max-width:70ch">${esc(t('Give this code to each client (text, email or printed). It is not secret: it can only lock updates for you, not open anything. Only this device, with your passcode, can open the updates.'))}</p><pre class="share" style="overflow-wrap:anywhere">${esc(S.cw.code)}</pre><div class="row"><button class="pri" id="cwCopyCode">${esc(t('Copy my code'))}</button></div>
@@ -365,7 +401,7 @@ function clientDlg(id){const c=S.cw.clients[id];showDlg(`<h2>${esc(c.name)}</h2>
  <label for="cNote" style="margin-top:14px">${esc(t('Your notes (only on your device)'))}</label><textarea id="cNote">${esc(c.notes||'')}</textarea>
  <div class="row" style="margin-top:12px"><button class="pri" id="cSave">${esc(t('Save notes'))}</button><button id="dNo">${esc(t('Close'))}</button><span class="sp"></span><button class="ghost sm" id="cDel">${esc(t('Remove client'))}</button></div>`);
  $('#cSave').onclick=()=>{c.notes=$('#cNote').value;save();toast(t('Saved'));closeDlg()};
- $('#cDel').onclick=()=>{if($('#cDel').dataset.sure){delete S.cw.clients[id];save();closeDlg();route()}else{$('#cDel').dataset.sure=1;$('#cDel').textContent=t('Press again to remove')}};
+ $('#cDel').onclick=()=>{if($('#cDel').dataset.sure){Live.forget(c.slot);delete S.cw.clients[id];save();closeDlg();route()}else{$('#cDel').dataset.sure=1;$('#cDel').textContent=t('Press again to remove')}};
 }
 
 V.privacy=()=>{const dOn=S.sync&&S.sync.driveOn;return `<h1>${esc(t('Privacy and backup'))}</h1><div style="max-width:70ch">
@@ -401,6 +437,7 @@ function route(){
  document.querySelectorAll('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+base)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  app.innerHTML=h.startsWith('app-')?V.app(h.slice(4)):(V[h]||V.home)();
  if(h==='talk'){const i=$('#talkIn');i&&i.focus()}
+ if(h==='caseload')Live.watch();else Live.stop();
 }
 window.addEventListener('hashchange',()=>{stopListen();route();window.scrollTo(0,0)});
 $('#langSel').addEventListener('change',e=>{i18n.set(e.target.value);S?route():start()});
@@ -425,7 +462,7 @@ app.addEventListener('click',async e=>{const b=e.target.closest('button,a[data-j
  if(d.rm){showDlg(`<h2>${esc(t('Delete this document?'))}</h2><p>${esc(S.docs.find(x=>x.id===d.rm).name)}</p><div class="row"><button class="pri" id="dYes">${esc(t('Delete'))}</button><button id="dNo">${esc(t('Cancel'))}</button></div>`);$('#dYes').onclick=async()=>{S.docs=S.docs.filter(x=>x.id!==d.rm);await kvDel('doc:'+d.rm);save();closeDlg();route()};return}
  if(d.view){const doc=S.docs.find(x=>x.id===d.view);const bytes=await getDocBytes(doc.id);if(!bytes){toast(t('Could not open the file'));return}const url=URL.createObjectURL(new Blob([bytes],{type:doc.mime}));showDlg(`<h2>${esc(doc.name)}</h2>${doc.mime.startsWith('image/')?`<img src="${url}" alt="${esc(doc.name)}" style="max-width:100%">`:`<p><a href="${url}" target="_blank" rel="noopener">${esc(t('Open the PDF'))}</a></p>`}<div class="row" style="margin-top:12px"><button id="dNo">${esc(t('Close'))}</button></div>`);return}
  if(d.packet){packet(d.packet);return}
- if(d.track){const a=appOf(d.track);const ns=$('#st').value;if(ns!==a.status)a.log.push({d:today(),k:'status',s:ns});const nx=$('#nx').value,nxd=$('#nxd').value;if((nx!==a.next||nxd!==a.nextDate)&&(nx||nxd))a.log.push({d:today(),k:'next',step:nx,date:nxd});Object.assign(a,{status:ns,conf:$('#conf').value,next:nx,nextDate:nxd,notes:$('#nt').value});save();toast(t('Saved'));route();return}
+ if(d.track){const a=appOf(d.track);const ns=$('#st').value;if(ns!==a.status)a.log.push({d:today(),k:'status',s:ns});const nx=$('#nx').value,nxd=$('#nxd').value;if((nx!==a.next||nxd!==a.nextDate)&&(nx||nxd))a.log.push({d:today(),k:'next',step:nx,date:nxd});Object.assign(a,{status:ns,conf:$('#conf').value,next:nx,nextDate:nxd,notes:$('#nt').value});save();Live.changed();toast(t('Saved'));route();return}
  if(b.id==='upBtn'){const file=$('#upFile').files[0];if(!file){toast(t('Choose a file first'));return}if(file.size>15e6){toast(t('That file is over 15 MB'));return}const id=uid();await putDocBytes(id,new Uint8Array(await file.arrayBuffer()));S.docs.push({id,name:file.name,mime:file.type||'application/octet-stream',size:file.size,tags:[$('#upType').value],added:today()});save();toast(t('Document saved'));route();return}
  if(b.id==='talkSave'||b.id==='talkSkip'){const i=$('#talkIn');if(b.id==='talkSave'){if(!i.value.trim()){toast(t('Type or say an answer, or press Skip'));return}setPath(i.dataset.k,i.value)}else tq++;stopListen();route();const q=$('#tqText');if(q&&speakNext)say(q.textContent);return}
  if(b.id==='talkMic'){const m=document.querySelector('[data-mic="talkIn"]');m&&m.click();b.classList.toggle('on',!!cur);return}
@@ -441,13 +478,18 @@ app.addEventListener('click',async e=>{const b=e.target.closest('button,a[data-j
   const pick=$('#cwPick');let code;if(pick&&pick.value!=='new')code=S.caseworkers[+pick.value].code;else code=$('#cwCode').value.trim();
   const c=parseCwCode(code);if(!c){toast(t('That caseworker code doesn’t look right. Ask your caseworker to send it again.'));return}
   S.clientId=S.clientId||uid();S.caseworkers=S.caseworkers||[];if(!S.caseworkers.some(x=>x.code===code))S.caseworkers.push({code,label:c.label,added:today()});
-  const inc=$('#shConf').checked;const payload={v:1,cid:S.clientId,name:name()||t('Client'),phone:$('#shPhone').checked?S.profile.phone||'':'',sent:new Date().toISOString(),apps:ids.map(id=>{const a=appOf(id);return {id,status:a.status,next:a.next,nextDate:a.nextDate,conf:inc?a.conf:''}})};
-  const pkg=await sealUpdate(code,payload);S.shares.push({who:c.label||t('Caseworker'),role:'Caseworker',d:today(),n:ids.length});save();
-  $('#cwOut').innerHTML=`<p style="margin-top:14px"><b>${esc(t('Secure update for {who}',{who:c.label||t('your caseworker')}))}</b></p><pre class="share" style="overflow-wrap:anywhere;max-height:160px;overflow:auto">${esc(pkg)}</pre><div class="row"><button class="pri" id="cwCopyPkg">${esc(t('Copy update code'))}</button></div><p class="hint">${esc(t('Paste it into a text or email to your caseworker. Make a new one whenever something changes.'))}</p>`;$('#cwCopyPkg').onclick=()=>copy(pkg);return}
+  const inc=$('#shConf').checked,ph=$('#shPhone').checked;const cw=S.caseworkers.find(x=>x.code===code);cw.conf=inc;cw.phone=ph;
+  const pkg=await sealUpdate(code,buildPayload(ids,inc,ph));let liveMsg='';
+  if($('#cwLive')&&$('#cwLive').checked){cw.live=true;const ok=await Live.send(cw).catch(()=>false);liveMsg=ok?t('Sent. Your caseworker will see it, and future changes will be sent automatically.'):cw.err==='notlive'?t('Your caseworker hasn’t turned on live updates yet. Send them the code below for now; automatic updates will start once they do.'):t('Could not send it right now. Send the code below instead.')}S.shares.push({who:c.label||t('Caseworker'),role:'Caseworker',d:today(),n:ids.length});save();
+  $('#cwOut').innerHTML=(liveMsg?`<p class="note">${esc(liveMsg)}</p>`:'')+`<p style="margin-top:14px"><b>${esc(t('Secure update for {who}',{who:c.label||t('your caseworker')}))}</b></p><pre class="share" style="overflow-wrap:anywhere;max-height:160px;overflow:auto">${esc(pkg)}</pre><div class="row"><button class="pri" id="cwCopyPkg">${esc(t('Copy update code'))}</button></div><p class="hint">${esc(t('Paste it into a text or email to your caseworker. Make a new one whenever something changes.'))}</p>`;$('#cwCopyPkg').onclick=()=>copy(pkg);return}
+ if(b.id==='liveOn'){b.disabled=true;if(await Live.register()){toast(t('Live updates are on'));route();Live.watch()}else{toast(t('Could not turn on live updates. Try again later.'));b.disabled=false}return}
+ if(b.id==='livePull'){b.disabled=true;const n=await Live.pull();toast(n?t('{n} new updates',{n}):t('No new updates'));route();return}
+ if(d.cwlive!==undefined){const c=S.caseworkers[+d.cwlive];c.live=!c.live;c.err='';save();if(c.live){await Live.send(c).catch(()=>{});save()}route();return}
+ if(d.cwrm!==undefined){S.caseworkers.splice(+d.cwrm,1);save();route();return}
  if(b.id==='cwEnable'){showDlg(`<h2>${esc(t('Turn on caseworker tools'))}</h2><p>${esc(t('You will get a caseworker code to give clients, and a caseload page where you open their updates. Your own profile keeps working as before.'))}</p><form id="cwF"><label for="cwName">${esc(t('Your name'))}</label><input id="cwName" required><label for="cwOrg" style="margin-top:10px">${esc(t('Organization'))}</label><input id="cwOrg" placeholder="Mission: St. Louis"><div class="row" style="margin-top:14px"><button class="pri" type="submit">${esc(t('Turn on'))}</button><button type="button" id="dNo">${esc(t('Cancel'))}</button></div></form>`);
-  $('#cwF').onsubmit=async e=>{e.preventDefault();S.cw=await makeCaseworker($('#cwName').value.trim(),$('#cwOrg').value.trim());if(demo)S.cw.clients=sampleClients();save();closeDlg();location.hash='caseload';route()};return}
+  $('#cwF').onsubmit=async e=>{e.preventDefault();S.cw=await makeCaseworker($('#cwName').value.trim(),$('#cwOrg').value.trim());if(demo)S.cw.clients=sampleClients();else await Live.register().catch(()=>{});save();closeDlg();location.hash='caseload';route()};return}
  if(b.id==='cwCopyCode'){copy(S.cw.code);return}
- if(b.id==='cwImport'){const v=$('#upkg').value;if(!v.trim()){toast(t('Paste an update code first'));return}try{const u=await openUpdate(v);if(!u||!u.cid)throw 0;const old=S.cw.clients[u.cid];if(old&&old.sent>u.sent){toast(t('You already have a newer update from {name}.',{name:old.name}));return}S.cw.clients[u.cid]={...(old||{}),name:u.name,phone:u.phone,apps:u.apps,sent:u.sent,received:new Date().toISOString()};save();toast(t('Updated {name}',{name:u.name}));route()}catch{toast(t('This update could not be opened. It may be for a different caseworker, or it was cut off when copied.'))}return}
+ if(b.id==='cwImport'){const v=$('#upkg').value;if(!v.trim()){toast(t('Paste an update code first'));return}try{const u=await openUpdate(v);if(!importUpdate(u)){toast(t('You already have this or a newer update from {name}.',{name:S.cw.clients[u.cid].name}));return}save();toast(t('Updated {name}',{name:u.name}));route()}catch{toast(t('This update could not be opened. It may be for a different caseworker, or it was cut off when copied.'))}return}
  if(d.client){clientDlg(d.client);return}
  if(b.id==='eraseBtn'){showDlg(`<h2>${esc(t('Erase everything?'))}</h2><p>${esc(t('This permanently deletes your profile, documents and tracking from this device. It cannot be undone. Backups you saved elsewhere are not touched.'))}</p><div class="row"><button class="pri" id="dYes">${esc(t('Erase everything'))}</button><button id="dNo">${esc(t('Cancel'))}</button></div>`);$('#dYes').onclick=async()=>{await kvClear();location.hash='';location.reload()};return}
 });

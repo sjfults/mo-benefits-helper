@@ -1,0 +1,16 @@
+{
+  // Cloudflare Worker: serves ./public and the encrypted live-sync API.
+  // The KV namespace is created automatically on the first deploy
+  // (wrangler 4.45+ automatic provisioning). See docs/live-sync.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mo-benefits-helper",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "kv_namespaces": [{ "binding": "SYNC" }],
+  "observability": { "enabled": false }
+}

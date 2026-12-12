@@ -4,7 +4,7 @@
 // With an existing locale file, already-translated strings are kept and
 // strings no longer used are dropped.
 import {readFileSync} from 'node:fs';
-const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
 const re = /\b[tN]\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
 const found = new Set();
 for (const m of src.matchAll(re)) found.add(m[2].replace(/\\(['"\\])/g, '$1'));

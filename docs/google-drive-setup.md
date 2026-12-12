@@ -2,7 +2,7 @@
 
 Google Drive backup is optional. It is free, and it needs a Google Cloud OAuth
 client ID, which takes about 15 minutes to set up. Until `googleClientId` is set
-in `js/config.js`, the Drive buttons stay hidden. Backup files and restoring them
+in `public/js/config.js`, the Drive buttons stay hidden. Backup files and restoring them
 work without it.
 
 ## What it stores
@@ -38,7 +38,7 @@ work without it.
    JavaScript origins**, add your site's address (and `http://localhost:8000`
    for local testing). No redirect URIs are needed.
 8. Copy the client ID (it ends in `.apps.googleusercontent.com`) into
-   `js/config.js`:
+   `public/js/config.js`:
    ```js
    window.APP_CONFIG = { googleClientId: '1234-abc.apps.googleusercontent.com' };
    ```
