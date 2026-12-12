@@ -26,7 +26,7 @@ English and Spanish are included (`locales/es.js`). The app picks the browser la
 
 ## Hosting
 
-Any static host works. Cloudflare Pages is free with a private repo, and `_headers` sets a strict Content Security Policy there. GitHub Pages is free for public repos. Set the build command to none and the output directory to `/`.
+Live at https://mo-benefits-helper.s-j-fults.workers.dev (Cloudflare Workers static assets, deployed from `main`). Any static host works; on Cloudflare (Workers or Pages) `_headers` sets a strict Content Security Policy. GitHub Pages is free for public repos. Set the build command to none and the output directory to `/`.
 
 ## Run locally
 

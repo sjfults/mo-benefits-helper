@@ -20,7 +20,7 @@ work without it.
 
 ## Setup steps
 
-1. Host the site on HTTPS first (for example Cloudflare Pages), so you know its
+1. Host the site on HTTPS first (this project uses https://mo-benefits-helper.s-j-fults.workers.dev), so you know its
    address, such as `https://benefits.example.org`.
 2. Go to https://console.cloud.google.com/ and create a project, for example
    "MO Benefits Helper".
