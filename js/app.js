@@ -199,6 +199,29 @@ const Drive=(()=>{
  };
 })();
 
+/* ---------- caseworker sharing (end-to-end encrypted, no server) ----------
+ * A caseworker has an ECDH P-256 key pair; the public half is their
+ * "caseworker code". A client encrypts a status-only update to that code, and
+ * only the caseworker's device can open it. The private key lives inside the
+ * caseworker's own encrypted vault (S.cw.priv).
+ */
+const b64u=u8=>b64(u8).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=s=>unb64(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));
+const ECDH={name:'ECDH',namedCurve:'P-256'};
+async function shareKey(priv,pub){const bits=await crypto.subtle.deriveBits({name:'ECDH',public:pub},priv,256);const hk=await crypto.subtle.importKey('raw',bits,'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(0),info:enc.encode('mobh-share-v1')},hk,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function makeCaseworker(name,org){const kp=await crypto.subtle.generateKey(ECDH,true,['deriveBits']);const pub=new Uint8Array(await crypto.subtle.exportKey('raw',kp.publicKey));return {on:true,name,org,priv:await crypto.subtle.exportKey('jwk',kp.privateKey),code:`CW1.${b64u(pub)}.${b64u(enc.encode([name,org].filter(Boolean).join(', ')))}`,clients:{}}}
+function parseCwCode(code){const m=String(code).trim().match(/^CW1\.([\w-]{80,90})\.([\w-]*)$/);if(!m)return null;let label='';try{label=dec.decode(unb64u(m[2]))}catch{}return {pub:unb64u(m[1]),label}}
+async function sealUpdate(cwCode,payload){const c=parseCwCode(cwCode);const pub=await crypto.subtle.importKey('raw',c.pub,ECDH,false,[]);const eph=await crypto.subtle.generateKey(ECDH,true,['deriveBits']);const key=await shareKey(eph.privateKey,pub);const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(payload))));const ep=new Uint8Array(await crypto.subtle.exportKey('raw',eph.publicKey));const out=new Uint8Array(65+12+ct.length);out.set(ep);out.set(iv,65);out.set(ct,77);return 'MOBH1.'+b64u(out)}
+async function openUpdate(pkg){const m=String(pkg).replace(/\s+/g,'').match(/MOBH1\.([\w-]+)/);if(!m)throw new Error('format');const u=unb64u(m[1]);const priv=await crypto.subtle.importKey('jwk',S.cw.priv,ECDH,false,['deriveBits']);const ep=await crypto.subtle.importKey('raw',u.slice(0,65),ECDH,false,[]);const key=await shareKey(priv,ep);return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(65,77)},key,u.slice(77))))}
+const daysAgo=iso=>Math.floor((Date.now()-new Date(iso))/864e5);
+function attention(c){const why=[];const td=today();
+ for(const a of c.apps||[]){const pr=P.find(p=>p.id===a.id);const pn=pr?t(pr.name):a.id;
+  if(a.status==='More info requested')why.push(t('{program}: more info requested',{program:pn}));
+  if(a.nextDate&&a.nextDate<td)why.push(t('{program}: next step was due {date}',{program:pn,date:fmtDate(a.nextDate)}));
+  else if(a.nextDate&&(new Date(a.nextDate)-new Date(td))/864e5<=7)why.push(t('{program}: {step} on {date}',{program:pn,step:a.next||t('next step'),date:fmtDate(a.nextDate)}))}
+ if(c.sent&&daysAgo(c.sent)>=14)why.push(t('No update in {n} days',{n:daysAgo(c.sent)}));
+ return why}
+
 /* ---------- voice ---------- */
 let dict=null,SR=window.SpeechRecognition||window.webkitSpeechRecognition,cur=null;
 const voiceOK=()=>!!(dict||SR);
@@ -306,14 +329,44 @@ V.talk=()=>{const qs=QS();const todo=qs.filter(f=>!val(S.profile,f.key));if(!tod
  ${fieldHTML(f,S.profile[f.key]||'','talkIn')}
  <div class="row" style="margin-top:14px"><button class="pri" id="talkSave">${esc(t('Save and next'))}</button><button id="talkSkip">${esc(t('Skip for now'))}</button></div></div>`};
 
-V.share=()=>{const roles=[N('Caseworker'),N('Family member'),N('Friend'),N('Legal aid'),N('Other')];return `<h1>${esc(t('Share progress'))}</h1><p style="max-width:65ch">${esc(t('Make a status summary for a caseworker, family member or friend. It lists only programs, statuses, dates and next steps. It never includes your SSN, income, account numbers or documents.'))}</p>
- <div class="card"><div class="f2"><div><label for="shWho">${esc(t('Who is it for?'))}</label><input id="shWho" placeholder="${esc(t('Like: Ms. Brown, caseworker'))}"></div><div><label for="shRole">${esc(t('Their role'))}</label><select id="shRole">${roles.map(r=>`<option value="${esc(r)}">${esc(t(r))}</option>`).join('')}</select></div></div>
- <p style="margin:14px 0 6px"><b>${esc(t('Include these applications'))}</b></p><div class="f2">${P.map(pr=>`<label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:22px;min-height:22px" data-shp="${pr.id}" ${appOf(pr.id).status!=='Not started'?'checked':''}> ${esc(t(pr.name))}</label>`).join('')}</div>
+V.share=()=>{const roles=[N('Caseworker'),N('Family member'),N('Friend'),N('Legal aid'),N('Other')];const cws=S.caseworkers||[];const progs=P.map(pr=>`<label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:22px;min-height:22px" data-shp="${pr.id}" ${appOf(pr.id).status!=='Not started'?'checked':''}> ${esc(t(pr.name))}</label>`).join('');
+ return `<h1>${esc(t('Share progress'))}</h1><p style="max-width:65ch">${esc(t('Share where your applications stand. Updates list only programs, statuses, dates and next steps. They never include your SSN, income, account numbers or documents.'))}</p>
+ <p style="margin:14px 0 6px"><b>${esc(t('Include these applications'))}</b></p><div class="f2" style="margin-bottom:8px">${progs}</div>
  <label style="font-weight:400;display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="shConf" style="width:22px;min-height:22px"> ${esc(t('Include confirmation and case numbers'))}</label>
- <div class="row" style="margin-top:14px"><button class="pri" id="shMake">${esc(t('Make summary'))}</button></div></div>
- <div id="shOut"></div>
- <p class="note">${esc(t('In this version you send the summary yourself (text, email). A hosted version could give the helper a live, read-only link you can turn off at any time.'))}</p>
- ${S.shares.length?`<h2 style="margin-top:24px">${esc(t('Shared before'))}</h2><ul class="chk">${S.shares.slice().reverse().map(s=>`<li><b class="m">•</b><span><b>${esc(s.who)}</b> (${esc(t(s.role))}) · ${esc(fmtDate(s.d))} · ${esc(t('{n} applications',{n:s.n}))}</span></li>`).join('')}</ul>`:''}`};
+ <section class="sec" style="margin-top:24px"><h2>${esc(t('Send to your caseworker'))}</h2>
+ <div class="card"><p>${esc(t('Your caseworker gives you a caseworker code. Paste it here once. The update code this makes is locked so only your caseworker can open it. Send it by text or email.'))}</p>
+ ${cws.length?`<label for="cwPick">${esc(t('Caseworker'))}</label><select id="cwPick">${cws.map((c,i)=>`<option value="${i}">${esc(c.label||t('Caseworker'))}</option>`).join('')}<option value="new">${esc(t('Someone new…'))}</option></select>`:''}
+ <div id="cwNewBox"${cws.length?' class="hidden"':''} style="margin-top:10px"><label for="cwCode">${esc(t('Caseworker code'))}</label><textarea id="cwCode" placeholder="CW1.…" style="min-height:60px"></textarea></div>
+ <label style="font-weight:400;display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="shPhone" style="width:22px;min-height:22px"> ${esc(t('Include my phone number so they can call me'))}</label>
+ <div class="row" style="margin-top:14px"><button class="pri" id="cwMake">${esc(t('Make secure update code'))}</button></div><div id="cwOut"></div></div></section>
+ <section class="sec"><h2>${esc(t('Summary for family or a friend'))}</h2>
+ <div class="card"><div class="f2"><div><label for="shWho">${esc(t('Who is it for?'))}</label><input id="shWho" placeholder="${esc(t('Like: my sister Dana'))}"></div><div><label for="shRole">${esc(t('Their role'))}</label><select id="shRole">${roles.map(r=>`<option value="${esc(r)}">${esc(t(r))}</option>`).join('')}</select></div></div>
+ <p class="hint">${esc(t('This is plain text that anyone can read.'))}</p><div class="row" style="margin-top:10px"><button id="shMake">${esc(t('Make summary'))}</button></div></div>
+ <div id="shOut"></div></section>
+ ${S.shares.length?`<h2 style="margin-top:24px">${esc(t('Shared before'))}</h2><ul class="chk">${S.shares.slice().reverse().map(s=>`<li><b class="m">•</b><span><b>${esc(s.who)}</b> (${esc(t(s.role))}) · ${esc(fmtDate(s.d))} · ${esc(t('{n} applications',{n:s.n}))}</span></li>`).join('')}</ul>`:''}
+ <p style="margin-top:28px" class="hint">${S.cw&&S.cw.on?`<a href="#caseload">${esc(t('Go to my caseload'))}</a>`:`${esc(t('Are you a caseworker or navigator?'))} <button class="sm ghost" id="cwEnable">${esc(t('Turn on caseworker tools'))}</button>`}</p>`};
+
+V.caseload=()=>{if(!S.cw||!S.cw.on)return V.share();const cs=Object.entries(S.cw.clients||{}).map(([id,c])=>({id,...c,why:attention(c)}));
+ const q=(caseQ||'').toLowerCase();const shown=cs.filter(c=>!q||c.name.toLowerCase().includes(q)).sort((a,b)=>(b.why.length>0)-(a.why.length>0)||(a.name||'').localeCompare(b.name||''));
+ const att=cs.filter(c=>c.why.length);
+ const nextOf=c=>(c.apps||[]).filter(a=>a.nextDate).sort((a,b)=>a.nextDate.localeCompare(b.nextDate))[0];
+ return `<h1>${esc(t('My caseload'))}</h1><p class="hint">${esc(S.cw.name)}${S.cw.org?' · '+esc(S.cw.org):''} · ${esc(t('{n} clients',{n:cs.length}))}</p>
+ <div class="band"><div class="row"><div class="sp"><h2 style="margin:0">${esc(t('Needs attention'))}</h2><p style="margin:.3em 0 0">${att.length?esc(t('{n} clients need a follow-up.',{n:att.length})):esc(t('Nobody needs a follow-up right now.'))}</p></div></div>
+  ${att.length?`<ul class="chk" style="margin-top:10px">${att.map(c=>`<li><b class="m no">!</b><span><button class="ghost sm" data-client="${esc(c.id)}" style="padding:0;min-height:0">${esc(c.name)}</button><br><span class="hint">${c.why.map(esc).join(' · ')}</span></span></li>`).join('')}</ul>`:''}</div>
+ <section class="sec"><h2>${esc(t('Add or update a client'))}</h2><div class="card"><label for="upkg">${esc(t('Paste the update code your client sent'))}</label><textarea id="upkg" placeholder="MOBH1.…" style="min-height:70px"></textarea><div class="row" style="margin-top:10px"><button class="pri" id="cwImport">${esc(t('Open update'))}</button></div></div></section>
+ <section class="sec"><h2>${esc(t('Clients'))}</h2>${cs.length?`<input id="caseQ" type="search" placeholder="${esc(t('Search by name'))}" aria-label="${esc(t('Search by name'))}" value="${esc(caseQ)}" style="max-width:360px;margin-bottom:12px">
+  <div class="scroll"><table class="stack"><thead><tr><th>${esc(t('Client'))}</th><th>${esc(t('Applications'))}</th><th>${esc(t('Next step'))}</th><th>${esc(t('Last update'))}</th></tr></thead><tbody>${shown.map(c=>{const n=nextOf(c);return `<tr><td><button class="ghost sm" data-client="${esc(c.id)}" style="padding:0;min-height:0;text-align:start"><b>${esc(c.name)}</b></button>${c.why.length?' <span class="pill bad">!</span>':''}</td><td>${(c.apps||[]).filter(a=>a.status!=='Not started').map(a=>{const pr=P.find(p=>p.id===a.id);return `<span class="pill ${statPill(a.status)}" title="${esc(t(a.status))}">${esc(pr?t(pr.name).replace(/ \(.*/,''):a.id)}: ${esc(t(a.status))}</span>`}).join(' ')}</td><td>${n?`${esc(n.next||'')} ${esc(fmtDate(n.nextDate))}`:'—'}</td><td>${esc(c.sent?fmtDate(c.sent.slice(0,10)):'')}</td></tr>`}).join('')}</tbody></table></div>`:`<p class="note">${esc(t('No clients yet. Give clients your caseworker code below; when they send you an update code, paste it above.'))}</p>`}</section>
+ <section class="sec"><h2>${esc(t('Your caseworker code'))}</h2><p style="max-width:70ch">${esc(t('Give this code to each client (text, email or printed). It is not secret: it can only lock updates for you, not open anything. Only this device, with your passcode, can open the updates.'))}</p><pre class="share" style="overflow-wrap:anywhere">${esc(S.cw.code)}</pre><div class="row"><button class="pri" id="cwCopyCode">${esc(t('Copy my code'))}</button></div>
+ <p class="note">${esc(t('Helping someone in person? Use their phone and their passcode. Nothing about them is stored on your device unless they send you an update.'))}</p>
+ <p class="note warn">${esc(t('Your caseload is stored only on this device, encrypted with your passcode. Save a backup file on the Privacy and backup page so you do not lose it.'))}</p></section>`};
+let caseQ='';
+function clientDlg(id){const c=S.cw.clients[id];showDlg(`<h2>${esc(c.name)}</h2><p class="hint">${esc(t('Last update: {date}',{date:fmtTime(c.sent)}))}${c.phone?` · ${esc(t('Phone'))}: <b>${esc(c.phone)}</b>`:''}</p>
+ <div class="scroll"><table><tbody>${(c.apps||[]).map(a=>{const pr=P.find(p=>p.id===a.id);return `<tr><td><b>${esc(pr?t(pr.name):a.id)}</b>${a.conf?`<br><span class="hint">${esc(t('case # {n}',{n:a.conf}))}</span>`:''}</td><td><span class="pill ${statPill(a.status)}">${esc(t(a.status))}</span></td><td>${esc(a.next||'')}${a.nextDate?` · ${esc(fmtDate(a.nextDate))}`:''}</td></tr>`}).join('')}</tbody></table></div>
+ <label for="cNote" style="margin-top:14px">${esc(t('Your notes (only on your device)'))}</label><textarea id="cNote">${esc(c.notes||'')}</textarea>
+ <div class="row" style="margin-top:12px"><button class="pri" id="cSave">${esc(t('Save notes'))}</button><button id="dNo">${esc(t('Close'))}</button><span class="sp"></span><button class="ghost sm" id="cDel">${esc(t('Remove client'))}</button></div>`);
+ $('#cSave').onclick=()=>{c.notes=$('#cNote').value;save();toast(t('Saved'));closeDlg()};
+ $('#cDel').onclick=()=>{if($('#cDel').dataset.sure){delete S.cw.clients[id];save();closeDlg();route()}else{$('#cDel').dataset.sure=1;$('#cDel').textContent=t('Press again to remove')}};
+}
 
 V.privacy=()=>{const dOn=S.sync&&S.sync.driveOn;return `<h1>${esc(t('Privacy and backup'))}</h1><div style="max-width:70ch">
  <p>${esc(t('Everything is kept on this device. Your answers and documents are encrypted with your passcode (AES-256) before they are saved. Nobody, including the people who made this, can read them without your passcode.'))}</p>
@@ -331,9 +384,9 @@ V.privacy=()=>{const dOn=S.sync&&S.sync.driveOn;return `<h1>${esc(t('Privacy and
 
 /* ---------- router ---------- */
 const app=$('#app');
-const NAV=[['home',N('Overview')],['talk',N('Talk it through')],['profile',N('My profile')],['documents',N('Documents')],['applications',N('Applications')],['share',N('Share progress')],['privacy',N('Privacy and backup')]];
+const NAV=[['home',N('Overview')],['talk',N('Talk it through')],['profile',N('My profile')],['documents',N('Documents')],['applications',N('Applications')],['share',N('Share progress')],['caseload',N('Caseload')],['privacy',N('Privacy and backup')]];
 function chrome(){
- $('#tabs .in').innerHTML=NAV.map(([h,l])=>`<a href="#${h}">${esc(t(l))}</a>`).join('');
+ $('#tabs .in').innerHTML=NAV.filter(([h])=>h!=='caseload'||(S&&S.cw&&S.cw.on)).map(([h,l])=>`<a href="#${h}">${esc(t(l))}</a>`).join('');
  $('#brand').textContent=t('Benefits paperwork helper · Missouri');
  $('#modeTag').textContent=t('Sample data');$('#lockBtn').textContent=t('Lock');
  const langs=i18n.list();const sel=$('#langSel');sel.classList.toggle('hidden',langs.length<2);
@@ -355,10 +408,11 @@ $('#langSel').addEventListener('change',e=>{i18n.set(e.target.value);S?route():s
 /* ---------- events ---------- */
 function setPath(k,v){const parts=k.split('.');if(parts.length===1)S.profile[k]=v;else{const [L,i,f]=parts;S.profile[L][+i][f]=v}save()}
 app.addEventListener('change',e=>{const el=e.target;
+ if(el.id==='cwPick'){$('#cwNewBox').classList.toggle('hidden',el.value!=='new');return}
  if(el.dataset.k&&el.id!=='talkIn')setPath(el.dataset.k,el.value);
  if(el.dataset.tag&&el.value){const d=S.docs.find(x=>x.id===el.dataset.tag);d.tags.push(el.value);save();route()}
 });
-app.addEventListener('input',e=>{const el=e.target;if(el.dataset.k&&el.id!=='talkIn'&&el.tagName!=='SELECT')setPath(el.dataset.k,el.value)});
+app.addEventListener('input',e=>{const el=e.target;if(el.id==='caseQ'){caseQ=el.value;route();const q=$('#caseQ');q.focus();q.setSelectionRange(q.value.length,q.value.length);return}if(el.dataset.k&&el.id!=='talkIn'&&el.tagName!=='SELECT')setPath(el.dataset.k,el.value)});
 function download(filename,data,type){return (async()=>{if(dl){try{await dl.save({filename,data});return true}catch{toast(t('Download was not completed'));return false}}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=filename;document.body.append(a);a.click();a.remove();return true})()}
 app.addEventListener('click',async e=>{const b=e.target.closest('button,a[data-jump]');if(!b)return;const d=b.dataset;
  if(d.jump){e.preventDefault();const go=()=>{const el=document.getElementById(d.jump);if(el){el.scrollIntoView({block:'center'});const i=el.matches('input,select,textarea')?el:el.querySelector('input,select,textarea');i&&i.focus({preventScroll:true})}};if(!location.hash.startsWith('#profile')){location.hash='profile';setTimeout(go,50)}else go();return}
@@ -383,6 +437,18 @@ app.addEventListener('click',async e=>{const b=e.target.closest('button,a[data-j
  if(b.id==='bkFile'){await kvSet('data',await seal(enc.encode(JSON.stringify(S))));if(await download(`benefits-backup-${today()}.json`,await makeBackup(),'application/json'))toast(t('Backup file saved'));return}
  if(b.id==='drOn'||b.id==='drNow'){b.disabled=true;try{b.id==='drOn'?await Drive.connect():await Drive.backupNow();toast(t('Backed up to Google Drive'))}catch(err){toast(t('Google Drive backup did not finish: {why}',{why:err.message}))}route();return}
  if(b.id==='drOff'){showDlg(`<h2>${esc(t('Stop Google Drive backup?'))}</h2><p>${esc(t('This deletes the backup from your Google Drive. Your information stays on this device.'))}</p><div class="row"><button class="pri" id="dYes">${esc(t('Stop and delete'))}</button><button id="dNo">${esc(t('Cancel'))}</button></div>`);$('#dYes').onclick=async()=>{try{await Drive.remove();toast(t('Drive backup deleted'))}catch(err){toast(err.message)}closeDlg();route()};return}
+ if(b.id==='cwMake'){const ids=[...document.querySelectorAll('[data-shp]:checked')].map(x=>x.dataset.shp);if(!ids.length){toast(t('Pick at least one application'));return}
+  const pick=$('#cwPick');let code;if(pick&&pick.value!=='new')code=S.caseworkers[+pick.value].code;else code=$('#cwCode').value.trim();
+  const c=parseCwCode(code);if(!c){toast(t('That caseworker code doesn’t look right. Ask your caseworker to send it again.'));return}
+  S.clientId=S.clientId||uid();S.caseworkers=S.caseworkers||[];if(!S.caseworkers.some(x=>x.code===code))S.caseworkers.push({code,label:c.label,added:today()});
+  const inc=$('#shConf').checked;const payload={v:1,cid:S.clientId,name:name()||t('Client'),phone:$('#shPhone').checked?S.profile.phone||'':'',sent:new Date().toISOString(),apps:ids.map(id=>{const a=appOf(id);return {id,status:a.status,next:a.next,nextDate:a.nextDate,conf:inc?a.conf:''}})};
+  const pkg=await sealUpdate(code,payload);S.shares.push({who:c.label||t('Caseworker'),role:'Caseworker',d:today(),n:ids.length});save();
+  $('#cwOut').innerHTML=`<p style="margin-top:14px"><b>${esc(t('Secure update for {who}',{who:c.label||t('your caseworker')}))}</b></p><pre class="share" style="overflow-wrap:anywhere;max-height:160px;overflow:auto">${esc(pkg)}</pre><div class="row"><button class="pri" id="cwCopyPkg">${esc(t('Copy update code'))}</button></div><p class="hint">${esc(t('Paste it into a text or email to your caseworker. Make a new one whenever something changes.'))}</p>`;$('#cwCopyPkg').onclick=()=>copy(pkg);return}
+ if(b.id==='cwEnable'){showDlg(`<h2>${esc(t('Turn on caseworker tools'))}</h2><p>${esc(t('You will get a caseworker code to give clients, and a caseload page where you open their updates. Your own profile keeps working as before.'))}</p><form id="cwF"><label for="cwName">${esc(t('Your name'))}</label><input id="cwName" required><label for="cwOrg" style="margin-top:10px">${esc(t('Organization'))}</label><input id="cwOrg" placeholder="Mission: St. Louis"><div class="row" style="margin-top:14px"><button class="pri" type="submit">${esc(t('Turn on'))}</button><button type="button" id="dNo">${esc(t('Cancel'))}</button></div></form>`);
+  $('#cwF').onsubmit=async e=>{e.preventDefault();S.cw=await makeCaseworker($('#cwName').value.trim(),$('#cwOrg').value.trim());if(demo)S.cw.clients=sampleClients();save();closeDlg();location.hash='caseload';route()};return}
+ if(b.id==='cwCopyCode'){copy(S.cw.code);return}
+ if(b.id==='cwImport'){const v=$('#upkg').value;if(!v.trim()){toast(t('Paste an update code first'));return}try{const u=await openUpdate(v);if(!u||!u.cid)throw 0;const old=S.cw.clients[u.cid];if(old&&old.sent>u.sent){toast(t('You already have a newer update from {name}.',{name:old.name}));return}S.cw.clients[u.cid]={...(old||{}),name:u.name,phone:u.phone,apps:u.apps,sent:u.sent,received:new Date().toISOString()};save();toast(t('Updated {name}',{name:u.name}));route()}catch{toast(t('This update could not be opened. It may be for a different caseworker, or it was cut off when copied.'))}return}
+ if(d.client){clientDlg(d.client);return}
  if(b.id==='eraseBtn'){showDlg(`<h2>${esc(t('Erase everything?'))}</h2><p>${esc(t('This permanently deletes your profile, documents and tracking from this device. It cannot be undone. Backups you saved elsewhere are not touched.'))}</p><div class="row"><button class="pri" id="dYes">${esc(t('Erase everything'))}</button><button id="dNo">${esc(t('Cancel'))}</button></div>`);$('#dYes').onclick=async()=>{await kvClear();location.hash='';location.reload()};return}
 });
 app.addEventListener('keydown',e=>{if(e.target.id==='talkIn'&&e.key==='Enter'&&e.target.tagName!=='TEXTAREA'){e.preventDefault();$('#talkSave').click()}});
@@ -437,6 +503,11 @@ let idleT;function idle(){clearTimeout(idleT);if(S)idleT=setTimeout(lock,10*60e3
 ['click','keydown','input'].forEach(ev=>document.addEventListener(ev,idle,true));
 
 /* ---------- sample person (made up) ---------- */
+function sampleClients(){const d=n=>{const x=new Date();x.setDate(x.getDate()+n);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};const ago=n=>new Date(Date.now()-n*864e5).toISOString();
+ return {c1:{name:'Ray Townsend',phone:'314-555-0177',sent:ago(2),apps:[{id:'ssi',status:'More info requested',next:'Send medical records to SSA',nextDate:d(5)},{id:'snap',status:'Approved'}]},
+  c2:{name:'Alicia Moreno',sent:ago(1),apps:[{id:'wic',status:'Interview scheduled',next:'WIC appointment',nextDate:d(3)},{id:'mhn',status:'Submitted'},{id:'cc',status:'Gathering info'}]},
+  c3:{name:'Dee Harper',sent:ago(20),apps:[{id:'hcv',status:'Waitlisted'},{id:'liheap',status:'Submitted',next:'Call agency about decision',nextDate:d(-2)}]},
+  c4:{name:'Marcus Lee',sent:ago(4),apps:[{id:'id',status:'Approved'},{id:'snap',status:'Submitted',next:'Phone interview',nextDate:d(12)}]}}}
 function sample(){const s=blank();Object.assign(s.profile,{first:'Jordan',last:'Ellis',dob:'1991-04-17',ssn:'000-12-3456',sex:'Female',height:'5 ft 5 in',weight:'150',eyes:'Brown',citizen:'Yes',lang:'English',phone:'314-555-0142',email:'jordan.ellis@example.com',street:'4120 Example Ave',apt:'2B',city:'St. Louis',zip:'63116',county:'St. Louis City',homeless:'No',marital:'Single',employed:'Yes, part time',employer:'Corner Market',bank:'212',insurance:'None',disabled:'No',pregnant:'No',breastfeeding:'No',ccReason:'Working',ccSchedule:'Mon to Fri, 8 am to 2 pm',housing:'Renting',rent:'725',heatSource:'Natural gas',utilityCo:'Spire',utilities:'180',disconnect:'Yes'});
  s.profile.members=[{id:uid(),name:'Maya Ellis',rel:'Daughter',dob:'2021-09-02',citizen:'Yes',buysFood:'Yes'},{id:uid(),name:'Leo Ellis',rel:'Son',dob:'2024-02-11',citizen:'Yes',buysFood:'Yes'}];
  s.profile.incomes=[{id:uid(),who:'Jordan',source:'Job',amount:'540',freq:'Every 2 weeks'}];

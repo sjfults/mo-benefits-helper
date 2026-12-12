@@ -4,7 +4,7 @@ One profile, one set of documents, many applications. A person types or speaks t
 
 Missouri nondriver ID · Child care subsidy · SSI/SSDI · MO HealthNet (Medicaid) · SNAP · WIC · LIHEAP · Section 8 Housing Choice Voucher
 
-It also tracks each application's status and makes a status-only summary to share with a caseworker, family member or friend.
+It also tracks each application's status and shares status-only updates with a caseworker, family member or friend.
 
 ## How it works (prototype)
 
@@ -14,6 +14,17 @@ It also tracks each application's status and makes a status-only summary to shar
 - The app does **not** submit to agencies. It prepares answers and packets and links to each agency's official application.
 
 Program requirements were checked against official DOR, DSS, DESE, DHSS, SSA and SLHA pages on 2026-12-12. They change: re-check before relying on them (see `P` in `js/app.js`).
+
+## Caseworker mode
+
+Turn on from Share progress → "Turn on caseworker tools". There is still no server:
+
+- The caseworker gets a **caseworker code** (an ECDH P-256 public key) to give clients.
+- A client pastes it once and taps "Make secure update code". The update (programs, statuses, next steps, optional phone and case numbers; never SSN, income or documents) is encrypted to that key (ECDH + HKDF + AES-GCM). They send it by text or email.
+- The caseworker pastes it into **Caseload**. Only their device, unlocked with their passcode, can open it. The caseload shows who needs attention (more info requested, due or overdue steps, no update in 14+ days), plus private notes.
+- The caseload lives in the caseworker's encrypted vault and is included in their backups.
+
+Live sync (updates arriving without copy and paste) and a shared team view would need a server; the same keys can be reused for an end-to-end encrypted version.
 
 ## Backups
 
@@ -35,5 +46,5 @@ Open `index.html` through any static server, for example `python3 -m http.server
 ## Roadmap
 
 - Review the Spanish translation with a fluent speaker who knows Missouri benefits.
-- Caseworker mode for nonprofit teams (client list, consented access).
+- Optional live, end-to-end encrypted sync for caseworker updates and a team view.
 - Fill official PDF forms where agencies publish fillable PDFs.
