@@ -213,8 +213,8 @@ function listen(h){ // h:{final,partial,end}
 function stopListen(){if(!cur)return;const h=cur;if(dict)dict.stop().catch(()=>{});else if(h._r)h._r.stop()}
 function say(text){try{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=i18n.speech;u.rate=.95;speechSynthesis.speak(u)}catch{}}
 
-/* spoken-answer cleanup (English number words; add per-language words here) */
-const NUMW={zero:0,oh:0,o:0,one:1,two:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,ate:8,nine:9};
+/* spoken-answer cleanup (English and Spanish number words) */
+const NUMW={zero:0,oh:0,o:0,one:1,two:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,ate:8,nine:9,cero:0,uno:1,un:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9};
 function spokenDigits(s){return s.toLowerCase().split(/[\s,.-]+/).map(w=>w in NUMW?NUMW[w]:w).join(' ').replace(/(\d)\s+(?=\d)/g,'$1')}
 function normalize(f,s){
  s=s.trim().replace(/[.]$/,'');
@@ -223,9 +223,9 @@ function normalize(f,s){
  if(f.type==='number')return spokenDigits(s).replace(/[^\d.]/g,'');
  if(f.type==='date'){const m=s.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/);const dt=m?new Date(+m[3]<100?1900+ +m[3]:+m[3],m[1]-1,+m[2]):new Date(s.replace(/(\d+)(st|nd|rd|th)/,'$1'));if(isNaN(dt))return '';return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`}
  if(f.type==='select'){const lo=s.toLowerCase();const o=f.opt.filter(Boolean);const hit=o.find(x=>lo.includes(x.toLowerCase())||lo.includes(t(x).toLowerCase()));if(hit)return hit;
-  const yes=new RegExp(`\\b(yes|yeah|yep|i am|i do|${t('yes').toLowerCase()})\\b`),no=new RegExp(`\\b(no|nope|not|don't|${t('no').toLowerCase()})\\b`);
+  const w=a=>new RegExp(`(?<!\\p{L})(${a.join('|')})(?!\\p{L})`,'u');const yes=w(['yes','yeah','yep','i am','i do','sí','si','claro',t('yes').toLowerCase()]),no=w(['no','nope','not',"don't",t('no').toLowerCase()]);
   return (yes.test(lo)?o.find(x=>x.startsWith('Yes')):no.test(lo)?o.find(x=>x.startsWith('No')):null)||''}
- if(f.type==='email')return s.toLowerCase().replace(/\s+at\s+/,'@').replace(/\s+dot\s+/g,'.').replace(/\s/g,'');
+ if(f.type==='email')return s.toLowerCase().replace(/\s+(at|arroba)\s+/,'@').replace(/\s+(dot|punto)\s+/g,'.').replace(/\s/g,'');
  return s.charAt(0).toUpperCase()+s.slice(1);
 }
 

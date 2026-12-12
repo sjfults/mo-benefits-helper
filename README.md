@@ -22,7 +22,7 @@ Program requirements were checked against official DOR, DSS, DESE, DHSS, SSA and
 
 ## Languages
 
-English is built in. All text goes through `t()`, so adding Spanish means adding one file. See [locales/README.md](locales/README.md).
+English and Spanish are included (`locales/es.js`). The app picks the browser language, and the header menu switches it. All text goes through `t()`, so adding another language means adding one file. See [locales/README.md](locales/README.md).
 
 ## Hosting
 
@@ -34,6 +34,6 @@ Open `index.html` through any static server, for example `python3 -m http.server
 
 ## Roadmap
 
-- Spanish translation (the layer is in place).
+- Review the Spanish translation with a fluent speaker who knows Missouri benefits.
 - Caseworker mode for nonprofit teams (client list, consented access).
 - Fill official PDF forms where agencies publish fillable PDFs.
