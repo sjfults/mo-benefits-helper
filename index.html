@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Benefits paperwork helper</title>
+<meta name="claude:search" content="A private benefits paperwork helper for Missouri. A person fills in one profile by typing or speaking, uploads documents once, and sees each application (state ID, child care subsidy, SSI/SSDI, Medicaid, Section 8, SNAP, WIC, LIHEAP) pre-filled with a checklist. It tracks application status and makes a status summary to share with a caseworker. White with deep copper headings and bright green buttons, like a form organizer or benefits navigator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1a18);--ink:light-dark(#1f1d1a,#f3f2ee);--mute:light-dark(#57534d,#b9b7b1);--plane:light-dark(#c7c6c2,#2c2b28);--soft:light-dark(#f2f1ee,#24231f);--line:light-dark(#c7c6c2,#3d3b37);--hi:#8dc542;--hiInk:#1f1d1a;--brand:#712904;--brandInk:light-dark(#712904,#e9a47f);--bad:light-dark(#b3261e,#ff8a80);--ok:light-dark(#1b6e3a,#7fd69e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:700;line-height:1.1;margin:0 0 .4em;color:var(--brandInk)}
+h1{font-size:clamp(30px,5vw,44px)}h2{font-size:26px}h3{font-size:19px}
+a{color:inherit}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer;font-weight:600}
+button.pri{background:var(--hi);color:var(--hiInk);border-color:var(--hiInk)}
+button.ghost{border-color:transparent;background:transparent;text-decoration:underline}
+button.sm{min-height:36px;padding:4px 10px;font-size:15px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:2px;box-shadow:0 0 0 5px var(--ink)}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+textarea{min-height:80px}
+label{display:block;font-weight:600;margin-bottom:4px}
+.hint{color:var(--mute);font-size:15px;font-weight:400}
+header.top{background:var(--brand);color:#fff}
+header.top .in{max-width:1240px;margin:auto;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header.top b{font-size:19px;margin-right:auto}
+header.top button{border-color:#fff;background:transparent;color:#fff}
+nav.tabs{background:var(--plane);position:sticky;top:0;z-index:5}
+nav.tabs .in{max-width:1240px;margin:auto;padding:0 8px;display:flex;overflow-x:auto}
+nav.tabs a{flex:none;padding:14px 14px;text-decoration:none;font-weight:600;border-bottom:4px solid transparent}
+nav.tabs a[aria-current=page]{border-color:var(--brand);background:var(--bg)}
+main{max-width:1240px;margin:auto;padding:24px 16px 80px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.f2{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+.card{border:2px solid var(--line);border-radius:8px;padding:16px;background:var(--bg)}
+.band{background:var(--plane);margin:0 -16px 24px;padding:24px 16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sp{flex:1}
+.bar{height:10px;background:var(--soft);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--hi)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:14px;font-weight:600;background:var(--soft);border:1px solid var(--line)}
+.pill.hi{background:var(--hi);color:var(--hiInk);border-color:var(--hiInk)}
+.pill.ok{color:var(--ok);border-color:currentColor}
+.pill.bad{color:var(--bad);border-color:currentColor}
+.field{position:relative}
+.field .wrap{display:flex;gap:6px}
+.mic{flex:none;width:44px;padding:0;display:none}
+.voice .mic{display:inline-block}
+.mic.on{background:var(--hi);color:var(--hiInk);animation:p 1s infinite}
+@keyframes p{50%{opacity:.6}}
+@media(prefers-reduced-motion:reduce){.mic.on{animation:none}}
+section.sec{margin-bottom:32px}
+section.sec>h2{border-bottom:3px solid var(--hi);padding-bottom:6px}
+ul.chk{list-style:none;padding:0;margin:0}
+ul.chk li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+ul.chk li b.m{flex:none;width:24px;text-align:center}
+.yes{color:var(--ok)}.no{color:var(--bad)}
+.note{border-left:6px solid var(--hi);background:var(--soft);padding:10px 14px;margin:12px 0}
+.warn{border-left-color:var(--bad)}
+.lock{min-height:80vh;display:grid;place-items:center}
+.lock .card{max-width:520px;width:100%}
+.ans{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:8px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ans .v{font-weight:600;overflow-wrap:anywhere}
+.ans .v.miss{color:var(--bad);font-weight:400}
+@media(max-width:600px){.ans{grid-template-columns:minmax(0,1fr) auto}.ans .v{grid-column:1/-1;order:3}}
+.mem{border:1px dashed var(--line);border-radius:6px;padding:12px;margin-bottom:10px}
+.talk{max-width:760px}
+.talk .q{font-size:clamp(24px,4vw,34px);font-weight:600;line-height:1.2;margin:16px 0}
+.bigmic{width:120px;height:120px;border-radius:50%;font-size:18px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:6px;z-index:20}
+dialog{border:2px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);max-width:640px;width:calc(100% - 32px)}
+dialog::backdrop{background:#0008}
+pre.share{white-space:pre-wrap;background:var(--soft);padding:14px;border-radius:6px;font:15px/1.5 "Hanken Grotesk",sans-serif}
+table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.scroll{overflow-x:auto}
+.sample{font-size:14px;color:var(--mute)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><b>Benefits paperwork helper · Missouri</b><span id="modeTag" class="pill hi hidden">Sample data</span><button id="lockBtn" class="sm hidden">Lock</button></div></header>
+<nav class="tabs hidden" id="tabs"><div class="in">
+<a href="#home">Overview</a><a href="#talk">Talk it through</a><a href="#profile">My profile</a><a href="#documents">Documents</a><a href="#applications">Applications</a><a href="#share">Share progress</a><a href="#privacy">Privacy</a>
+</div></nav>
+<main id="app"><p>Loading…</p></main>
+<dialog id="dlg"></dialog>
+<script>
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const fmtDate=s=>{if(!s)return '';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;t.setAttribute('role','status');document.body.append(t);setTimeout(()=>t.remove(),2600)};
+const copy=async txt=>{try{await navigator.clipboard.writeText(txt);toast('Copied')}catch{toast('Copy was blocked. Select the text and copy it yourself.')}};
+
+/* ---------- profile schema ---------- */
+const SECTIONS=[
+ ['about','About you'],['contact','Contact and address'],['household','Household'],['money','Income, money and expenses'],['health','Health, disability and work history'],['kids','Children, pregnancy and child care'],['home','Housing and utilities']];
+const F=[
+ // key,label,section,type,options/hint,sensitive
+ ['first','First name','about','text'],['middle','Middle name','about','text'],['last','Last name','about','text'],
+ ['otherNames','Other names used (maiden, previous)','about','text','Leave blank if none'],
+ ['dob','Date of birth','about','date'],['ssn','Social Security number','about','ssn','9 digits',1],
+ ['sex','Sex on ID documents','about','select',['','Female','Male','X']],
+ ['height','Height','about','text','For the state ID, like 5 ft 6 in'],['weight','Weight (lbs)','about','text'],['eyes','Eye color','about','text'],
+ ['citizen','U.S. citizen?','about','select',['','Yes','No, lawful permanent resident','No, other immigration status']],
+ ['alien','Immigration document number','about','text','Only if not a U.S. citizen',1],
+ ['lang','Preferred language','about','text'],
+ ['phone','Phone','contact','tel'],['email','Email','contact','email'],
+ ['street','Street address','contact','text'],['apt','Apartment or unit','contact','text'],['city','City','contact','text'],['zip','ZIP code','contact','text'],['county','County (or St. Louis City)','contact','text'],
+ ['mailing','Mailing address, if different','contact','text'],['homeless','Do you currently have no fixed home?','contact','select',['','No','Yes']],
+ ['marital','Marital status','household','select',['','Single','Married','Separated','Divorced','Widowed']],
+ ['employed','Are you working now?','money','select',['','Yes, full time','Yes, part time','Self-employed','No']],
+ ['employer','Current employer name','money','text'],['employerPhone','Employer phone','money','tel'],
+ ['bank','Total money in bank accounts and pay cards today ($)','money','number'],
+ ['vehicle','Vehicles owned (year, make, model)','money','text'],
+ ['childSupportPaid','Child support you pay each month ($)','money','number'],
+ ['insurance','Current health insurance','health','select',['','None','Medicare','MO HealthNet','Through a job','Marketplace','Other']],
+ ['disabled','Do you have a disability or health condition that limits work?','health','select',['','No','Yes']],
+ ['conditions','Conditions that limit your ability to work','health','textarea','In your own words'],
+ ['unableSince','Date you became unable to work','health','date'],
+ ['meds','Current medications','health','textarea'],
+ ['pregnant','Are you pregnant?','kids','select',['','No','Yes']],['dueDate','Due date','kids','date'],
+ ['breastfeeding','Breastfeeding or gave birth in the last 6 months?','kids','select',['','No','Yes']],
+ ['ccReason','Why you need child care','kids','select',['','Working','Looking for work','School or job training','Disability','Homeless','Other']],
+ ['ccSchedule','Your work or school schedule','kids','textarea','Days and hours'],
+ ['ccProvider','Child care provider (if you have one)','kids','text'],['ccCost','Child care cost per month ($)','kids','number'],
+ ['housing','Housing situation','home','select',['','Renting','Own home','Living with others','Shelter','No fixed home']],
+ ['rent','Rent or mortgage per month ($)','home','number'],['landlord','Landlord name and phone','home','text'],
+ ['heatSource','Main heating source','home','select',['','Natural gas','Electric','Propane','Fuel oil','Wood','Other']],
+ ['utilityCo','Heating company','home','text','Like Spire or Ameren Missouri'],['utilityAcct','Heating account number','home','text','',1],
+ ['elecCo','Electric company','home','text'],['elecAcct','Electric account number','home','text','',1],
+ ['utilities','Utility bills per month, total ($)','home','number'],
+ ['disconnect','Have a shut-off or disconnect notice?','home','select',['','No','Yes']],
+];
+const FM=Object.fromEntries(F.map(f=>[f[0],{key:f[0],label:f[1],sec:f[2],type:f[3],opt:f[4],sens:f[5]}]));
+const LISTS={
+ members:{label:'People who live with you',sec:'household',fields:[['name','Full name'],['rel','Relationship to you'],['dob','Date of birth','date'],['ssn','SSN','ssn'],['citizen','U.S. citizen?','select',['','Yes','No']],['buysFood','Buys and cooks food with you?','select',['','Yes','No']]]},
+ incomes:{label:'Income (everyone in the household)',sec:'money',fields:[['who','Whose income'],['source','Source','select',['','Job','Self-employment','Social Security / SSI','Child support','Unemployment','Pension','Other']],['amount','Amount ($)','number'],['freq','How often','select',['','Weekly','Every 2 weeks','Twice a month','Monthly','Yearly']]]},
+ providers:{label:'Doctors, clinics and hospitals',sec:'health',fields:[['name','Name'],['phone','Phone','tel'],['address','Address'],['dates','Dates seen'],['why','What for']]},
+ jobs:{label:'Jobs in the last 5 years',sec:'health',fields:[['title','Job title'],['employer','Employer'],['from','From','date'],['to','To','date'],['hours','Hours per week'],['pay','Pay rate'],['duties','Main duties']]},
+};
+const listFilled=(p,k)=>(p[k]||[]).some(r=>Object.values(r).some(v=>v&&v!==r.id));
+
+/* ---------- document types ---------- */
+const DOCS={
+ birth:'Birth certificate (certified copy)',passport:'U.S. passport',immig:'Immigration document (green card, I-94)',ssnCard:'Social Security card',photoId:'Photo ID',
+ residency:'Proof of address (lease, mail, utility bill)',lease:'Lease or rent receipt',paystub:'Pay stubs (last 30 days)',selfEmp:'Self-employment records or tax return',
+ benefitLetter:'Benefit award letters (SSA, unemployment, child support)',bank:'Bank or pay card statements',utilBill:'Utility or fuel bill',disconnect:'Disconnect / shut-off notice',
+ schedule:'Work or school schedule',ccBill:'Child care bill or receipt',medical:'Medical records or doctor statement',w2:'W-2 or tax return',childBirth:'Children’s birth certificates',childSsn:'Children’s Social Security cards',
+ nameChange:'Marriage license, divorce decree or court order (name change)',pregnancy:'Proof of pregnancy',
+};
+
+/* ---------- programs (sources checked Dec 12 2026) ---------- */
+const P=[
+ {id:'id',name:'Missouri state ID (nondriver)',agency:'Missouri Department of Revenue',
+  fields:['first','middle','last','dob','ssn','sex','height','weight','eyes','street','city','zip','county','citizen'],
+  docs:[['birth|passport|immig','Proof of identity and lawful status: certified U.S. birth certificate (hospital copies not accepted), U.S. passport, or immigration document'],['ssnCard|w2|paystub','Proof of Social Security number showing your name and SSN (signed card if 18+, not laminated)'],['residency|lease|utilBill','Proof of Missouri address: 2 from different sources for a REAL ID, 1 for a non-REAL ID card. No P.O. boxes.'],['nameChange','If your name differs from your birth certificate: marriage license, divorce decree, or court order',p=>p.otherNames]],
+  how:'Apply in person at a Missouri license office. Bring the original documents.',
+  links:[['Required documents (DOR)','https://dor.mo.gov/driver-license/issuance/id-requirements.html'],['Licensing checklist','https://dor.mo.gov/driver-license/issuance/required-documents-checklist.html']]},
+ {id:'cc',name:'Child care subsidy',agency:'Missouri DESE, Office of Childhood',
+  fields:['first','last','dob','ssn','phone','email','street','city','zip','county','marital','members','incomes','ccReason','ccSchedule','ccProvider','employer'],
+  docs:[['paystub|selfEmp','Proof of income for the last 30 days (or Employment Verification Form MO 500-3563 / Self-Employment Ledger MO 500-3565)'],['schedule','Work, school or training schedule'],['childBirth','Children’s birth certificates'],['medical','Medical Provider Statement of Special Needs (MO 500-3564), if a child has special needs',p=>false]],
+  how:'Apply online at the Missouri Child Care portal, or on the paper Application for Child Care Subsidy. Family Support Division will call for an interview. Children under 13 (or older with special needs); income at or below 150% of the federal poverty level.',
+  links:[['Apply online','https://childcare.mo.gov/parent/s/programs'],['Do I qualify?','https://childcare.mo.gov/parent/s/eligibility-checker'],['Program page','https://dese.mo.gov/childhood/child-care-subsidy/families']],phone:'573-415-8605'},
+ {id:'ssi',name:'SSI / SSDI disability',agency:'Social Security Administration',
+  fields:['first','last','otherNames','dob','ssn','citizen','alien','phone','street','city','zip','marital','members','incomes','bank','vehicle','housing','rent','disabled','conditions','unableSince','meds','providers','jobs'],
+  docs:[['birth','Proof of age: birth certificate (originals or certified copies, no photocopies)'],['passport|birth|immig','Proof of citizenship or immigration status'],['w2','W-2s or self-employment tax return for last year'],['paystub|benefitLetter','Pay stubs and award letters (income)'],['bank','Bank statements and other resources'],['lease','Lease, rent receipt or deed (living arrangement)'],['medical','Medical records, doctor reports, test results']],
+  how:'Apply online for SSDI and most adult SSI claims, or call Social Security to make an appointment. Contact them early: the date you first contact SSA can count as your filing date.',
+  links:[['Apply online for disability','https://www.ssa.gov/applyfordisability/'],['SSI documents you may need','https://www.ssa.gov/ssi/text-documents-ussi.htm']],phone:'1-800-772-1213'},
+ {id:'mhn',name:'MO HealthNet (Medicaid)',agency:'Missouri Dept. of Social Services, FSD',
+  fields:['first','last','dob','ssn','citizen','alien','phone','email','street','city','zip','county','marital','members','incomes','insurance','disabled','pregnant','employed','employer'],
+  docs:[['photoId|birth|passport','Identity'],['birth|passport|immig','Citizenship or immigration status'],['paystub|selfEmp|benefitLetter','Proof of income'],['pregnancy','Proof of pregnancy, if pregnant',p=>p.pregnant==='Yes']],
+  how:'Apply online, by phone, or with paper form IM-1SSL (add IM-1ABDS if 65+, blind, disabled, on Medicare, or in a care facility). Upload documents at mydssupload.mo.gov, fax 573-526-9400, or mail to FSD, P.O. Box 2700, Jefferson City, MO 65102.',
+  alerts:['Starting January 1, 2027, adults 19 to 64 covered by Medicaid expansion must show 80 hours a month of work, school or volunteering (or $580 a month in income) unless exempt. Expansion adults renew every 6 months.','Missouri is moving to a new portal, DSS Connect, in 2027. Applications saved but not submitted on the old portal must be submitted by December 18, 2026.'],
+  links:[['Apply online','https://mydssapp.mo.gov'],['How to apply (DSS)','https://dss.mo.gov/healthcare/apply'],['Work requirement screener','https://mydss.mo.gov/hr1/community-engagement-screener']],phone:'855-373-9994'},
+ {id:'snap',name:'SNAP (food assistance)',agency:'Missouri Dept. of Social Services, FSD',
+  fields:['first','last','dob','ssn','citizen','phone','street','city','zip','county','members','incomes','bank','rent','utilities','ccCost','childSupportPaid','employed','employer'],
+  docs:[['photoId','Identity'],['paystub|selfEmp|benefitLetter','Proof of income'],['lease','Proof of rent or mortgage'],['utilBill','Utility bills'],['bank','Bank or pay card balances'],['ccBill','Child care costs, if you pay any',p=>+p.ccCost>0]],
+  how:'Apply online or with form FS-1. FSD will schedule an interview. Upload documents at mydssupload.mo.gov, fax 573-526-9400, or mail to FSD, P.O. Box 2700, Jefferson City, MO 65102.',
+  alerts:['Since October 1, 2026, new SNAP applications need proof of shelter costs, child care costs, and bank balances. Your own statement is no longer enough.'],
+  links:[['Apply online','https://mydssapp.mo.gov'],['Accepted documents','https://dss.mo.gov/verify'],['Upload documents','https://mydssupload.mo.gov']],phone:'855-373-4636'},
+ {id:'wic',name:'WIC',agency:'Missouri Dept. of Health and Senior Services',
+  fields:['first','last','dob','phone','street','city','zip','county','members','incomes','pregnant','dueDate','breastfeeding','insurance'],
+  docs:[['photoId','ID for you and each child'],['residency|lease|utilBill','Proof of address'],['paystub|benefitLetter','Proof of income (or proof of SNAP, MO HealthNet or TANF, which qualifies you automatically)'],['pregnancy','Proof of pregnancy, if pregnant',p=>p.pregnant==='Yes']],
+  how:'There is no online application. Call your local WIC agency to make an appointment; bring the documents and your children. For pregnant, breastfeeding and postpartum women, infants, and children under 5, at or below 185% of poverty.',
+  links:[['How to apply','https://health.mo.gov/living/families/wic/eligibility_income.php']],phone:'800-392-8209'},
+ {id:'liheap',name:'LIHEAP (energy assistance)',agency:'Missouri Dept. of Social Services, FSD',
+  fields:['first','last','dob','ssn','phone','street','city','zip','county','members','incomes','bank','heatSource','utilityCo','utilityAcct','elecCo','elecAcct','disconnect','housing'],
+  docs:[['utilBill','Copy of your utility or fuel bill'],['disconnect','Any disconnect notices',p=>p.disconnect==='Yes'],['paystub|selfEmp|benefitLetter','Last month’s household income (not needed if you get SNAP)'],['bank','Last month’s statement for each checking, savings or pay card account']],
+  how:'Apply online, or mail the paper application to your local contracted agency. Decisions can take up to 30 days. Keep paying your bills if you can. In a heating or cooling crisis, call your local agency.',
+  links:[['Apply online','https://mydss.mo.gov/utility-assistance'],['Client checklist','https://dss.mo.gov/pdfs/liheap-client-checklist.pdf']],phone:'855-373-4636'},
+ {id:'hcv',name:'Section 8 Housing Choice Voucher',agency:'Your local public housing authority',
+  fields:['first','last','dob','ssn','phone','email','street','city','zip','members','incomes','bank','disabled','housing','rent'],
+  docs:[['photoId','Photo ID for adults'],['ssnCard|childSsn','Social Security cards for everyone'],['birth|childBirth','Birth certificates for everyone'],['paystub|benefitLetter|selfEmp','Proof of income'],['bank','Bank statements and assets']],
+  how:'Apply to each housing authority whose waitlist is open. You can only get on a closed list when it reopens. Report changes in income or household within 10 business days after applying.',
+  alerts:['St. Louis Housing Authority’s Section 8 waitlist is closed as of December 2026 (only the elderly-only list is open). Check other housing authorities too.'],
+  links:[['St. Louis Housing Authority: apply','https://www.slha.org/find-a-home/apply-for-housing/'],['HUD: rental help in Missouri','https://hud.gov/states/missouri/renting']],phone:'314-531-4770'},
+];
+const STAT=['Not started','Gathering info','Ready to submit','Submitted','Interview scheduled','More info requested','Waitlisted','Approved','Denied'];
+const statPill=s=>s==='Approved'?'ok':s==='Denied'?'bad':(s==='More info requested'||s==='Ready to submit')?'hi':'';
+
+/* ---------- storage + crypto ---------- */
+const enc=new TextEncoder(),dec=new TextDecoder();
+const mem=new Map();let idb=null;
+const openDB=()=>new Promise(r=>{try{const q=indexedDB.open('mo-benefits-helper',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+const kvGet=k=>idb?new Promise(r=>{try{const q=idb.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)}catch{r(mem.get(k))}}):Promise.resolve(mem.get(k));
+const kvSet=(k,v)=>{mem.set(k,v);return idb?new Promise(r=>{try{const t=idb.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r(true);t.onerror=()=>r(false)}catch{r(false)}}):Promise.resolve(true)};
+const kvDel=k=>{mem.delete(k);return idb?new Promise(r=>{try{const t=idb.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=()=>r()}catch{r()}}):Promise.resolve()};
+const kvClear=()=>{mem.clear();return idb?new Promise(r=>{try{const t=idb.transaction('kv','readwrite');t.objectStore('kv').clear();t.oncomplete=()=>r()}catch{r()}}):Promise.resolve()};
+let KEY=null;
+async function derive(pass,salt){const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(bytes){const iv=crypto.getRandomValues(new Uint8Array(12));return {iv,ct:new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,bytes))}}
+async function open_(o){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:o.iv},KEY,o.ct))}
+
+/* ---------- state ---------- */
+let S=null;      // {profile, apps, docs:[{id,name,type,tags,size,added}], shares}
+let demo=false;
+const blank=()=>({profile:{members:[],incomes:[],providers:[],jobs:[]},apps:{},docs:[],shares:[]});
+let saveT=null;
+function save(){if(demo||!KEY)return;clearTimeout(saveT);saveT=setTimeout(async()=>{await kvSet('data',await seal(enc.encode(JSON.stringify(S))))},300)}
+async function putDocBytes(id,bytes){if(demo){mem.set('doc:'+id,{raw:bytes});return}await kvSet('doc:'+id,await seal(bytes))}
+async function getDocBytes(id){const o=await kvGet('doc:'+id);if(!o)return null;if(o.raw)return o.raw;return open_(o)}
+
+/* ---------- voice ---------- */
+let dict=null,SR=window.SpeechRecognition||window.webkitSpeechRecognition,cur=null;
+const voiceOK=()=>!!(dict||SR);
+function setVoiceClass(){document.body.classList.toggle('voice',voiceOK())}
+setVoiceClass();
+(async()=>{try{if(window.claude&&claude.use){dict=await claude.use('dictation');if(dict){dict.onFinal(({text})=>cur&&cur.final(text));dict.onPartial(({text})=>cur&&cur.partial&&cur.partial(text));dict.onState(({state})=>{if(state!=='listening'&&cur){cur.end();cur=null}})}setVoiceClass();route()}}catch{}})();
+function listen(h){ // h:{final,partial,end}
+ stopListen();cur=h;
+ if(dict){dict.start().catch(e=>{toast(e&&String(e.message||e).includes('not_granted')?'Microphone not allowed. You can type instead.':'Could not start the microphone.');h.end();cur=null});return}
+ if(SR){const r=new SR();r.lang='en-US';r.interimResults=true;r.onresult=e=>{let fin='',part='';for(const x of e.results)(x.isFinal?fin+=x[0].transcript:part+=x[0].transcript);if(part&&h.partial)h.partial(part);if(fin)h.final(fin)};r.onerror=()=>toast('Could not hear you. You can type instead.');r.onend=()=>{if(cur===h){h.end();cur=null}};h._r=r;try{r.start()}catch{h.end();cur=null}}
+}
+function stopListen(){if(!cur)return;const h=cur;if(dict)dict.stop().catch(()=>{});else if(h._r)h._r.stop()}
+function say(t){try{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.95;speechSynthesis.speak(u)}catch{}}
+
+/* spoken-answer cleanup */
+const NUMW={zero:0,oh:0,o:0,one:1,two:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,ate:8,nine:9};
+function spokenDigits(t){return t.toLowerCase().split(/[\s,.-]+/).map(w=>w in NUMW?NUMW[w]:w).join(' ').replace(/(\d)\s+(?=\d)/g,'$1')}
+function normalize(f,t){
+ t=t.trim().replace(/[.]$/,'');
+ if(f.type==='ssn'){const d=spokenDigits(t).replace(/\D/g,'');return d.length===9?`${d.slice(0,3)}-${d.slice(3,5)}-${d.slice(5)}`:d}
+ if(f.type==='tel'){const d=spokenDigits(t).replace(/\D/g,'');return d.length===10?`${d.slice(0,3)}-${d.slice(3,6)}-${d.slice(6)}`:d}
+ if(f.type==='number'){const d=spokenDigits(t).replace(/[^\d.]/g,'');return d}
+ if(f.type==='date'){const m=t.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/);let dt=m?new Date(+m[3]<100?1900+ +m[3]:+m[3],m[1]-1,+m[2]):new Date(t.replace(/(\d+)(st|nd|rd|th)/,'$1'));if(isNaN(dt))return '';return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`}
+ if(f.type==='select'){const lo=t.toLowerCase();const o=f.opt.filter(Boolean);const hit=o.find(x=>lo.includes(x.toLowerCase()))||(/(^|\b)(yes|yeah|yep|i am|i do)\b/.test(lo)?o.find(x=>x.startsWith('Yes')):/(^|\b)(no|nope|not|don't)\b/.test(lo)?o.find(x=>x.startsWith('No')):null);return hit||''}
+ if(f.type==='email')return t.toLowerCase().replace(/\s+at\s+/,'@').replace(/\s+dot\s+/g,'.').replace(/\s/g,'');
+ return t.charAt(0).toUpperCase()+t.slice(1);
+}
+
+/* ---------- readiness ---------- */
+const val=(p,k)=>LISTS[k]?listFilled(p,k):!!(p[k]&&String(p[k]).trim());
+const docHas=tags=>S.docs.some(d=>d.tags.some(t=>tags.split('|').includes(t)));
+function ready(pr){const p=S.profile;const fs=pr.fields;const fOK=fs.filter(k=>val(p,k)).length;const ds=pr.docs.filter(d=>!d[2]||d[2](p));const dOK=ds.filter(d=>docHas(d[0])).length;return {fOK,fT:fs.length,dOK,dT:ds.length,pct:Math.round(100*(fOK+dOK)/(fs.length+ds.length||1)),ds}}
+const appOf=id=>S.apps[id]||(S.apps[id]={status:'Not started',log:[],conf:'',next:'',nextDate:'',notes:''});
+
+/* ---------- views ---------- */
+const V={};
+const name=()=>[S.profile.first,S.profile.last].filter(Boolean).join(' ');
+V.home=()=>{
+ const rows=P.map(pr=>{const r=ready(pr),a=appOf(pr.id);return `<a class="card" href="#app-${pr.id}" style="text-decoration:none;display:block"><div class="row"><h3 style="margin:0" class="sp">${esc(pr.name)}</h3><span class="pill ${statPill(a.status)}">${esc(a.status)}</span></div><p class="hint" style="margin:.3em 0">${esc(pr.agency)}</p><div class="bar" aria-label="${r.pct}% ready"><i style="width:${r.pct}%"></i></div><p class="hint" style="margin:.4em 0 0">${r.fOK} of ${r.fT} answers · ${r.dOK} of ${r.dT} documents${a.nextDate?` · next: ${esc(fmtDate(a.nextDate))}`:''}</p></a>`}).join('');
+ const filled=F.filter(f=>val(S.profile,f.key||f[0])).length;
+ const due=P.map(pr=>({pr,a:appOf(pr.id)})).filter(x=>x.a.nextDate).sort((a,b)=>a.a.nextDate.localeCompare(b.a.nextDate));
+ return `<div class="band"><h1>${name()?`Hi ${esc(S.profile.first)}. `:''}Fill it in once, use it everywhere.</h1>
+ <p style="max-width:60ch">Your profile has <b>${filled} of ${F.length}</b> answers and you have <b>${S.docs.length}</b> document${S.docs.length===1?'':'s'} saved. Every application below fills itself in from them.</p>
+ <div class="row"><a href="#talk"><button class="pri">Answer questions out loud or by typing</button></a><a href="#documents"><button>Add a document</button></a></div></div>
+ ${due.length?`<section class="sec"><h2>Coming up</h2><ul class="chk">${due.map(x=>`<li><b class="m">•</b><span><b>${esc(fmtDate(x.a.nextDate))}</b> · ${esc(x.pr.name)}: ${esc(x.a.next||'Follow up')}</span></li>`).join('')}</ul></section>`:''}
+ <section class="sec"><h2>Your applications</h2><div class="grid">${rows}</div></section>`;
+};
+
+function fieldHTML(f,v,id){
+ const sens=f.sens?' autocomplete="off"':'';
+ let input;
+ if(f.type==='select')input=`<select id="${id}" data-k="${f.key}">${f.opt.map(o=>`<option${o===v?' selected':''} value="${esc(o)}">${o?esc(o):'Choose…'}</option>`).join('')}</select>`;
+ else if(f.type==='textarea')input=`<textarea id="${id}" data-k="${f.key}">${esc(v)}</textarea>`;
+ else input=`<input id="${id}" data-k="${f.key}" type="${f.type==='ssn'?'password':f.type==='number'?'text':f.type}" inputmode="${f.type==='number'||f.type==='ssn'?'numeric':'text'}" value="${esc(v)}"${sens}>`;
+ return `<div class="field"><label for="${id}">${esc(f.label)}${f.opt&&f.type!=='select'?` <span class="hint">${esc(f.opt)}</span>`:''}</label><div class="wrap">${input}<button class="mic" type="button" data-mic="${id}" aria-label="Speak your answer for ${esc(f.label)}" title="Speak">🎤</button>${f.type==='ssn'?`<button type="button" class="sm" data-reveal="${id}" aria-label="Show or hide">Show</button>`:''}</div></div>`;
+}
+function listHTML(k){const L=LISTS[k];const rows=S.profile[k]||[];
+ return `<div><h3>${esc(L.label)}</h3>${rows.map((r,i)=>`<div class="mem"><div class="f2">${L.fields.map(([fk,lab,type,opt])=>fieldHTML({key:`${k}.${i}.${fk}`,label:lab,type:type||'text',opt},r[fk]||'',`f-${k}-${i}-${fk}`)).join('')}</div><button class="sm ghost" data-del="${k}.${i}">Remove</button></div>`).join('')}<button class="sm" data-add="${k}">Add ${k==='members'?'a person':k==='incomes'?'income':k==='providers'?'a provider':'a job'}</button></div>`}
+V.profile=()=>`<h1>My profile</h1><p class="hint">Saved automatically, encrypted on this device. Tap 🎤 next to any box to speak your answer.</p>
+ <div class="scroll row" style="margin:12px 0 20px">${SECTIONS.map(([s,t])=>`<a href="#profile" data-jump="sec-${s}" class="pill">${esc(t)}</a>`).join('')}</div>
+ ${SECTIONS.map(([s,t])=>`<section class="sec" id="sec-${s}"><h2>${esc(t)}</h2><div class="f2">${F.filter(f=>f[2]===s).map(f=>fieldHTML(FM[f[0]],S.profile[f[0]]||'',`f-${f[0]}`)).join('')}</div>${Object.keys(LISTS).filter(k=>LISTS[k].sec===s).map(k=>`<div style="margin-top:20px">${listHTML(k)}</div>`).join('')}</section>`).join('')}`;
+
+V.documents=()=>`<h1>Documents</h1><p style="max-width:65ch">Upload each document once. Tag what it proves, and every application that needs that proof will use it. Photos of paper documents are fine.</p>
+ <div class="card" style="margin:16px 0"><div class="f2"><div><label for="upType">What is it?</label><select id="upType">${Object.entries(DOCS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></div><div><label for="upFile">File (photo or PDF)</label><input id="upFile" type="file" accept="image/*,application/pdf"></div></div><p class="hint">It is encrypted before it is saved on this device.</p><button class="pri" id="upBtn">Save document</button></div>
+ ${S.docs.length?`<div class="scroll"><table><thead><tr><th>Document</th><th>Counts as</th><th>Used by</th><th></th></tr></thead><tbody>${S.docs.map(d=>`<tr><td><b>${esc(d.name)}</b><br><span class="hint">${esc(fmtDate(d.added))} · ${Math.ceil(d.size/1024)} KB</span></td><td>${d.tags.map(t=>`<span class="pill">${esc(DOCS[t]||t)}</span>`).join(' ')}<br><select class="sm" data-tag="${d.id}" aria-label="Add another tag" style="margin-top:6px;min-height:36px"><option value="">+ Also counts as…</option>${Object.entries(DOCS).filter(([k])=>!d.tags.includes(k)).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></td><td>${P.filter(pr=>pr.docs.some(x=>x[0].split('|').some(t=>d.tags.includes(t)))).map(pr=>esc(pr.name)).join(', ')||'—'}</td><td><div class="row"><button class="sm" data-view="${d.id}">View</button><button class="sm ghost" data-rm="${d.id}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No documents yet. A good first one is your ID or a recent utility bill.</p>'}`;
+
+function answer(k){const p=S.profile;
+ if(LISTS[k]){const rows=(p[k]||[]).filter(r=>Object.keys(r).some(x=>x!=='id'&&r[x]));return rows.length?rows.map(r=>LISTS[k].fields.map(([fk,l,t])=>r[fk]?(t==='ssn'?'SSN on file':(t==='date'?fmtDate(r[fk]):r[fk])):'').filter(Boolean).join(', ')).join(' | '):''}
+ const f=FM[k],v=p[k];if(!v)return '';return f.type==='date'?fmtDate(v):v}
+const mask=(k,v)=>FM[k]&&FM[k].sens&&v?'•••'+String(v).slice(-4):v;
+V.app=id=>{const pr=P.find(x=>x.id===id);if(!pr)return V.applications();const r=ready(pr),a=appOf(id);
+ return `<p><a href="#applications">← All applications</a></p><h1>${esc(pr.name)}</h1><p class="hint">${esc(pr.agency)}</p>
+ ${(pr.alerts||[]).map(t=>`<p class="note warn">${esc(t)}</p>`).join('')}
+ <div class="band"><div class="row"><div class="sp"><div class="bar"><i style="width:${r.pct}%"></i></div><p style="margin:.4em 0 0"><b>${r.pct}% ready</b> · ${r.fOK} of ${r.fT} answers · ${r.dOK} of ${r.dT} documents</p></div><button class="pri" data-packet="${id}">Get my filled-in packet</button></div></div>
+ <section class="sec"><h2>How to apply</h2><p style="max-width:70ch">${esc(pr.how)}</p><div class="row">${pr.links.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener"><button class="sm">${esc(t)} ↗</button></a>`).join('')}</div>${pr.phone?`<p>Phone: <b>${esc(pr.phone)}</b></p>`:''}</section>
+ <section class="sec"><h2>Your answers for this application</h2><p class="hint">Use Copy to paste each answer into the agency's online form. Missing answers link to your profile.</p>
+ ${pr.fields.map(k=>{const v=answer(k);const lab=FM[k]?FM[k].label:LISTS[k].label;return `<div class="ans"><span>${esc(lab)}</span><span class="v ${v?'':'miss'}">${v?esc(mask(k,v)):'Missing'}</span>${v?`<button class="sm" data-copy="${k}">Copy</button>`:`<a href="#profile" data-jump="${FM[k]?'f-'+k:'sec-'+LISTS[k].sec}"><button class="sm">Fill in</button></a>`}</div>`}).join('')}</section>
+ <section class="sec"><h2>Documents checklist</h2><ul class="chk">${r.ds.map(d=>{const have=S.docs.filter(x=>x.tags.some(t=>d[0].split('|').includes(t)));return `<li><b class="m ${have.length?'yes':'no'}">${have.length?'✓':'✗'}</b><span>${esc(d[1])}${have.length?`<br><span class="hint">Using: ${have.map(h=>esc(h.name)).join(', ')}</span>`:` <a href="#documents">Upload</a>`}</span></li>`}).join('')}</ul></section>
+ <section class="sec"><h2>Track this application</h2><div class="f2">
+  <div><label for="st">Status</label><select id="st">${STAT.map(s=>`<option${s===a.status?' selected':''}>${s}</option>`).join('')}</select></div>
+  <div><label for="conf">Confirmation or case number</label><input id="conf" value="${esc(a.conf)}"></div>
+  <div><label for="nx">Next step</label><input id="nx" value="${esc(a.next)}" placeholder="Like: phone interview"></div>
+  <div><label for="nxd">Next step date</label><input id="nxd" type="date" value="${esc(a.nextDate)}"></div></div>
+  <div style="margin-top:14px"><label for="nt">Notes</label><textarea id="nt">${esc(a.notes)}</textarea></div>
+  <div class="row" style="margin-top:12px"><button class="pri" data-track="${id}">Save update</button></div>
+  ${a.log.length?`<h3 style="margin-top:20px">History</h3><ul class="chk">${a.log.slice().reverse().map(l=>`<li><b class="m">•</b><span><b>${esc(fmtDate(l.d))}</b> · ${esc(l.t)}</span></li>`).join('')}</ul>`:''}</section>`};
+V.applications=()=>`<h1>Applications</h1><div class="scroll"><table class="stack"><thead><tr><th>Program</th><th>Ready</th><th>Status</th><th>Next step</th></tr></thead><tbody>${P.map(pr=>{const r=ready(pr),a=appOf(pr.id);return `<tr><td><a href="#app-${pr.id}"><b>${esc(pr.name)}</b></a></td><td>${r.pct}%</td><td><span class="pill ${statPill(a.status)}">${esc(a.status)}</span></td><td>${esc(a.next)}${a.nextDate?` (${esc(fmtDate(a.nextDate))})`:''}</td></tr>`}).join('')}</tbody></table></div>`;
+
+/* talk-through interview */
+let tq=0;
+const QS=()=>F.map(f=>FM[f[0]]).filter(f=>!(f.key==='alien'&&S.profile.citizen==='Yes')&&!(['conditions','unableSince','meds'].includes(f.key)&&S.profile.disabled!=='Yes')&&!(f.key==='dueDate'&&S.profile.pregnant!=='Yes')&&!(['employer','employerPhone'].includes(f.key)&&(!S.profile.employed||S.profile.employed==='No')));
+V.talk=()=>{const qs=QS();const todo=qs.filter(f=>!val(S.profile,f.key));if(!todo.length)return `<div class="talk"><h1>You've answered everything</h1><p>Your profile is complete. You can still edit any answer in <a href="#profile">My profile</a>, or add people, income and doctors there.</p></div>`;
+ tq=Math.min(tq,todo.length-1);const f=todo[tq];
+ return `<div class="talk"><p class="hint">Question ${qs.length-todo.length+1} of ${qs.length} · ${esc(SECTIONS.find(s=>s[0]===f.sec)[1])}</p>
+ <div class="bar"><i style="width:${Math.round(100*(qs.length-todo.length)/qs.length)}%"></i></div>
+ <p class="q" id="tqText">${esc(f.label)}?</p>${f.opt&&f.type!=='select'?`<p class="hint">${esc(f.opt)}</p>`:''}
+ ${voiceOK()?`<div class="row" style="margin:10px 0"><button class="bigmic pri" id="talkMic">🎤<br>Tap to talk</button><button class="sm" id="readQ">Read question aloud</button></div><p class="hint" id="heard" aria-live="polite"></p>`:'<p class="note">Voice input isn\'t available in this browser. Type your answer below. Chrome, Edge and Safari support it.</p>'}
+ ${fieldHTML(f,S.profile[f.key]||'','talkIn')}
+ <div class="row" style="margin-top:14px"><button class="pri" id="talkSave">Save and next</button><button id="talkSkip">Skip for now</button></div></div>`};
+
+V.share=()=>{const shared=S.shares;return `<h1>Share progress</h1><p style="max-width:65ch">Make a status summary for a caseworker, family member or friend. It lists only programs, statuses, dates and next steps. It never includes your SSN, income, account numbers or documents.</p>
+ <div class="card"><div class="f2"><div><label for="shWho">Who is it for?</label><input id="shWho" placeholder="Like: Ms. Brown, caseworker"></div><div><label for="shRole">Their role</label><select id="shRole"><option>Caseworker</option><option>Family member</option><option>Friend</option><option>Legal aid</option><option>Other</option></select></div></div>
+ <p style="margin:14px 0 6px"><b>Include these applications</b></p><div class="f2">${P.map(pr=>`<label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:22px;min-height:22px" data-shp="${pr.id}" ${appOf(pr.id).status!=='Not started'?'checked':''}> ${esc(pr.name)}</label>`).join('')}</div>
+ <label style="font-weight:400;display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="shConf" style="width:22px;min-height:22px"> Include confirmation and case numbers</label>
+ <div class="row" style="margin-top:14px"><button class="pri" id="shMake">Make summary</button></div></div>
+ <div id="shOut"></div>
+ <p class="note">In this prototype you send the summary yourself (text, email). A hosted version could give the helper a live, read-only link you can turn off at any time.</p>
+ ${shared.length?`<h2 style="margin-top:24px">Shared before</h2><ul class="chk">${shared.slice().reverse().map(s=>`<li><b class="m">•</b><span><b>${esc(s.who)}</b> (${esc(s.role)}) · ${esc(fmtDate(s.d))} · ${s.n} application${s.n===1?'':'s'}</span></li>`).join('')}</ul>`:''}`};
+
+V.privacy=()=>`<h1>Privacy and safety</h1><div style="max-width:70ch">
+ <p>This prototype keeps everything on this device. Your answers and documents are encrypted with your passcode (AES-256) before they are saved, and nothing is sent to any server. Nobody, including the people who made this, can read them without your passcode.</p>
+ <ul><li>If you forget your passcode, your data cannot be recovered. You would start over.</li><li>On a shared or library computer, press <b>Lock</b> when you finish, and use <b>Erase everything</b> before you leave.</li><li>It locks itself after 10 minutes without activity.</li><li>Applications are submitted by you, on the agency's own website, by phone, or in person. This app fills in your answers and checklists; it does not send anything to agencies.</li></ul>
+ <div class="row" style="margin-top:18px"><button id="eraseBtn">Erase everything on this device</button></div></div>`;
+
+/* ---------- router ---------- */
+const app=$('#app');
+function route(){
+ if(!S){return}
+ const h=(location.hash||'#home').slice(1);
+ const base=h.startsWith('app-')?'applications':h;
+ document.querySelectorAll('nav.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+base)||a.getAttribute('href')==='#'+base&&a.setAttribute('aria-current','page'));
+ document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+base)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ app.innerHTML=h.startsWith('app-')?V.app(h.slice(4)):(V[h]||V.home)();
+ if(h==='talk'){const i=$('#talkIn');i&&i.focus()}
+}
+window.addEventListener('hashchange',()=>{stopListen();route();window.scrollTo(0,0)});
+
+/* ---------- events ---------- */
+function setPath(k,v){const parts=k.split('.');if(parts.length===1)S.profile[k]=v;else{const [L,i,f]=parts;S.profile[L][+i][f]=v}save()}
+app.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.k&&t.id!=='talkIn')setPath(t.dataset.k,t.value);
+ if(t.dataset.tag&&t.value){const d=S.docs.find(x=>x.id===t.dataset.tag);d.tags.push(t.value);save();route()}
+});
+app.addEventListener('input',e=>{const t=e.target;if(t.dataset.k&&t.id!=='talkIn'&&t.tagName!=='SELECT')setPath(t.dataset.k,t.value)});
+app.addEventListener('click',async e=>{const b=e.target.closest('button,a[data-jump]');if(!b)return;const d=b.dataset;
+ if(d.jump){e.preventDefault();const go=()=>{const el=document.getElementById(d.jump);if(el){el.scrollIntoView({block:'center'});const i=el.matches('input,select,textarea')?el:el.querySelector('input,select,textarea');i&&i.focus({preventScroll:true})}};if(!location.hash.startsWith('#profile')){location.hash='profile';setTimeout(go,50)}else go();return}
+ if(d.mic){const inp=document.getElementById(d.mic);if(cur){stopListen();return}const k=inp.dataset.k;const f=FM[k]||(()=>{const [L,,fk]=k.split('.');const x=LISTS[L].fields.find(z=>z[0]===fk);return {type:x[2]||'text',opt:x[3]}})();b.classList.add('on');const base=inp.tagName==='SELECT'?'':inp.value;
+  listen({final:t=>{const v=normalize(f,t);if(inp.tagName==='SELECT'){if(v)inp.value=v}else inp.value=(f.type==='text'||f.type==='textarea')&&base?base+' '+v:v;inp.dispatchEvent(new Event(inp.tagName==='SELECT'?'change':'input',{bubbles:true}));if(inp.tagName==='SELECT')inp.dispatchEvent(new Event('change',{bubbles:true}));const h=$('#heard');if(h)h.textContent='Heard: “'+t+'”'},partial:t=>{const h=$('#heard');if(h)h.textContent='…'+t},end:()=>b.classList.remove('on')});return}
+ if(d.reveal){const i=document.getElementById(d.reveal);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Show':'Hide';return}
+ if(d.add){S.profile[d.add].push({id:uid()});save();route();return}
+ if(d.del){const [L,i]=d.del.split('.');S.profile[L].splice(+i,1);save();route();return}
+ if(d.copy){const v=d.copy in LISTS?answer(d.copy):S.profile[d.copy];copy(FM[d.copy]&&FM[d.copy].type==='date'?fmtDate(v):String(v));return}
+ if(d.rm){showDlg(`<h2>Delete this document?</h2><p>${esc(S.docs.find(x=>x.id===d.rm).name)}</p><div class="row"><button class="pri" id="dYes">Delete</button><button id="dNo">Cancel</button></div>`);$('#dYes').onclick=async()=>{S.docs=S.docs.filter(x=>x.id!==d.rm);await kvDel('doc:'+d.rm);save();closeDlg();route()};return}
+ if(d.view){const doc=S.docs.find(x=>x.id===d.view);const bytes=await getDocBytes(doc.id);if(!bytes){toast('Could not open the file');return}const url=URL.createObjectURL(new Blob([bytes],{type:doc.mime}));showDlg(`<h2>${esc(doc.name)}</h2>${doc.mime.startsWith('image/')?`<img src="${url}" alt="${esc(doc.name)}" style="max-width:100%">`:`<p>This is a PDF. <a href="${url}" target="_blank" rel="noopener">Open it</a>.</p>`}<div class="row" style="margin-top:12px"><button id="dNo">Close</button></div>`);return}
+ if(d.packet){packet(d.packet);return}
+ if(d.track){const a=appOf(d.track);const ns=$('#st').value;if(ns!==a.status)a.log.push({d:today(),t:`Status: ${ns}`});const nx=$('#nx').value,nxd=$('#nxd').value;if(nx!==a.next||nxd!==a.nextDate){if(nx||nxd)a.log.push({d:today(),t:`Next step: ${nx||'follow up'}${nxd?' on '+fmtDate(nxd):''}`})}Object.assign(a,{status:ns,conf:$('#conf').value,next:nx,nextDate:nxd,notes:$('#nt').value});save();toast('Saved');route();return}
+ if(b.id==='upBtn'){const file=$('#upFile').files[0];if(!file){toast('Choose a file first');return}if(file.size>15e6){toast('That file is over 15 MB');return}const id=uid();await putDocBytes(id,new Uint8Array(await file.arrayBuffer()));S.docs.push({id,name:file.name,mime:file.type||'application/octet-stream',size:file.size,tags:[$('#upType').value],added:today()});save();toast('Document saved');route();return}
+ if(b.id==='talkSave'||b.id==='talkSkip'){const i=$('#talkIn');if(b.id==='talkSave'){if(!i.value.trim()){toast('Type or say an answer, or press Skip');return}setPath(i.dataset.k,i.value)}else tq++;stopListen();route();const q=$('#tqText');if(q&&speakNext)say(q.textContent);return}
+ if(b.id==='talkMic'){const m=document.querySelector('[data-mic="talkIn"]');m&&m.click();b.classList.toggle('on',!!cur);return}
+ if(b.id==='readQ'){speakNext=true;say($('#tqText').textContent);return}
+ if(b.id==='shMake'){const ids=[...document.querySelectorAll('[data-shp]:checked')].map(x=>x.dataset.shp);if(!ids.length){toast('Pick at least one application');return}const who=$('#shWho').value||'you',inc=$('#shConf').checked;
+  const txt=`Benefits application update from ${name()||'me'} for ${who}\nAs of ${fmtDate(today())}\n\n`+ids.map(id=>{const pr=P.find(x=>x.id===id),a=appOf(id);return `• ${pr.name}: ${a.status}${inc&&a.conf?` (case # ${a.conf})`:''}${a.next?`\n   Next: ${a.next}${a.nextDate?' on '+fmtDate(a.nextDate):''}`:''}${a.log.length?`\n   Last update: ${fmtDate(a.log[a.log.length-1].d)}`:''}`}).join('\n')+`\n\nOnly statuses are shared here. Contact me for anything else.`;
+  S.shares.push({who,role:$('#shRole').value,d:today(),n:ids.length});save();
+  $('#shOut').innerHTML=`<h2 style="margin-top:24px">Summary</h2><pre class="share" id="shTxt">${esc(txt)}</pre><div class="row"><button class="pri" id="shCopy">Copy summary</button></div>`;$('#shCopy').onclick=()=>copy(txt);return}
+ if(b.id==='eraseBtn'){showDlg(`<h2>Erase everything?</h2><p>This permanently deletes your profile, documents and tracking from this device. It cannot be undone.</p><div class="row"><button class="pri" id="dYes">Erase everything</button><button id="dNo">Cancel</button></div>`);$('#dYes').onclick=async()=>{await kvClear();location.hash='';location.reload()};return}
+});
+let speakNext=false;
+app.addEventListener('keydown',e=>{if(e.target.id==='talkIn'&&e.key==='Enter'&&e.target.tagName!=='TEXTAREA'){e.preventDefault();$('#talkSave').click()}});
+
+/* dialog */
+const dlg=$('#dlg');
+function showDlg(h){dlg.innerHTML=h;dlg.showModal();const n=$('#dNo');if(n)n.onclick=closeDlg}
+function closeDlg(){dlg.close()}
+
+/* packet */
+let dl=null;(async()=>{try{if(window.claude&&claude.use)dl=await claude.use('downloads')}catch{}})();
+function packet(id){const pr=P.find(x=>x.id===id),r=ready(pr);
+ const lines=pr.fields.map(k=>{const v=answer(k);const lab=FM[k]?FM[k].label:LISTS[k].label;return `<tr><th>${esc(lab)}</th><td>${v?esc(v):'<i>Not answered yet</i>'}</td></tr>`}).join('');
+ const docs=r.ds.map(d=>{const have=S.docs.filter(x=>x.tags.some(t=>d[0].split('|').includes(t)));return `<li>${have.length?'☑':'☐'} ${esc(d[1])}${have.length?` — ${have.map(h=>esc(h.name)).join(', ')}`:''}</li>`}).join('');
+ const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(pr.name)} packet</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#111}th,td{text-align:left;vertical-align:top;padding:6px;border-bottom:1px solid #ccc}th{width:40%}table{border-collapse:collapse;width:100%}h1{margin-bottom:0}</style></head><body><h1>${esc(pr.name)}</h1><p>${esc(pr.agency)} · prepared ${esc(fmtDate(today()))} for ${esc(name())}</p><h2>How to apply</h2><p>${esc(pr.how)}</p><ul>${pr.links.map(([t,u])=>`<li>${esc(t)}: ${u}</li>`).join('')}</ul>${pr.phone?`<p>Phone: ${esc(pr.phone)}</p>`:''}<h2>Your answers</h2><table>${lines}</table><h2>Documents to bring or upload</h2><ul>${docs}</ul><p><small>This sheet contains private information. Keep it safe and shred it when done.</small></p></body></html>`;
+ showDlg(`<h2>${esc(pr.name)} packet</h2><p>Your answers and document checklist on one page, to print or keep beside you while you fill in the agency's form. It includes your full SSN, so keep it private.</p><div class="row"><button class="pri" id="pkDl">Download packet</button><button id="pkCopy">Copy as text</button><button id="dNo">Close</button></div>`);
+ $('#pkCopy').onclick=()=>{const t=document.createElement('div');t.innerHTML=html.replace(/<style>.*<\/style>/s,'').replace(/<\/(tr|li|p|h1|h2)>/g,'\n').replace(/<\/th>/g,': ');copy(t.textContent.replace(/\n{3,}/g,'\n\n'))};
+ $('#pkDl').onclick=async()=>{const filename=`${pr.id}-packet.html`;if(dl){try{await dl.save({filename,data:html});return}catch{toast('Download was not completed');return}}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=filename;document.body.append(a);a.click();a.remove()};
+}
+
+/* ---------- lock screen ---------- */
+async function start(){
+ idb=await openDB();
+ const meta=await kvGet('meta');
+ const storeNote=idb?'':'<p class="note warn">This browser is not letting the app save data, so anything you enter will be lost when you close the page.</p>';
+ app.innerHTML=`<div class="lock"><div class="card"><h1>${meta?'Welcome back':'Fill in your information once. Use it for every application.'}</h1>
+ ${meta?'<p>Enter your passcode to open your saved information.</p>':'<p>One profile and one set of documents for state ID, child care, SSI/SSDI, MO HealthNet, Section 8, SNAP, WIC and LIHEAP. Type or speak your answers.</p><p class="hint">Choose a passcode. It encrypts everything on this device. It cannot be recovered if you forget it.</p>'}
+ ${storeNote}<form id="lk"><label for="pw">Passcode</label><input id="pw" type="password" autocomplete="${meta?'current-password':'new-password'}" minlength="6" required>${meta?'':'<label for="pw2" style="margin-top:10px">Type it again</label><input id="pw2" type="password" autocomplete="new-password" required>'}
+ <p id="lkErr" class="no" role="alert"></p><div class="row"><button class="pri" type="submit">${meta?'Open':'Create my private profile'}</button></div></form>
+ <hr style="margin:20px 0;border:0;border-top:1px solid var(--line)"><p class="hint">Just looking? Explore with a made-up person. Nothing is saved.</p><button id="demoBtn">Try it with sample data</button>
+ ${meta?'<p style="margin-top:14px"><button class="ghost sm" id="forgot">Forgot passcode? Start over</button></p>':''}</div></div>`;
+ $('#lk').onsubmit=async e=>{e.preventDefault();const pw=$('#pw').value;const err=$('#lkErr');
+  if(pw.length<6){err.textContent='Use at least 6 characters.';return}
+  if(!meta){if(pw!==$('#pw2').value){err.textContent='The two passcodes don’t match.';return}const salt=crypto.getRandomValues(new Uint8Array(16));KEY=await derive(pw,salt);await kvSet('meta',{salt,check:await seal(enc.encode('ok'))});S=blank();save();enter();return}
+  err.textContent='Checking…';KEY=await derive(pw,meta.salt);try{await open_(meta.check);const o=await kvGet('data');S=o?JSON.parse(dec.decode(await open_(o))):blank();enter()}catch{KEY=null;err.textContent='That passcode didn’t work.'}};
+ $('#demoBtn').onclick=()=>{demo=true;S=sample();enter()};
+ const fg=$('#forgot');if(fg)fg.onclick=()=>{showDlg(`<h2>Start over?</h2><p>Without the passcode the saved information can’t be opened. Starting over deletes it from this device.</p><div class="row"><button class="pri" id="dYes">Delete and start over</button><button id="dNo">Cancel</button></div>`);$('#dYes').onclick=async()=>{await kvClear();closeDlg();start()}};
+}
+function enter(){$('#tabs').classList.remove('hidden');$('#lockBtn').classList.remove('hidden');$('#modeTag').classList.toggle('hidden',!demo);P.forEach(pr=>appOf(pr.id));route();idle()}
+function lock(){stopListen();KEY=null;S=null;demo=false;$('#tabs').classList.add('hidden');$('#lockBtn').classList.add('hidden');$('#modeTag').classList.add('hidden');dlg.open&&dlg.close();start()}
+$('#lockBtn').onclick=lock;
+let idleT;function idle(){clearTimeout(idleT);if(S)idleT=setTimeout(lock,10*60e3)}
+['click','keydown','input'].forEach(ev=>document.addEventListener(ev,idle,true));
+
+/* ---------- sample person (made up) ---------- */
+function sample(){const s=blank();Object.assign(s.profile,{first:'Jordan',last:'Ellis',dob:'1991-04-17',ssn:'000-12-3456',sex:'Female',height:'5 ft 5 in',weight:'150',eyes:'Brown',citizen:'Yes',lang:'English',phone:'314-555-0142',email:'jordan.ellis@example.com',street:'4120 Example Ave',apt:'2B',city:'St. Louis',zip:'63116',county:'St. Louis City',homeless:'No',marital:'Single',employed:'Yes, part time',employer:'Corner Market',bank:'212',insurance:'None',disabled:'No',pregnant:'No',breastfeeding:'No',ccReason:'Working',ccSchedule:'Mon to Fri, 8 am to 2 pm',housing:'Renting',rent:'725',heatSource:'Natural gas',utilityCo:'Spire',utilities:'180',disconnect:'Yes'});
+ s.profile.members=[{id:uid(),name:'Maya Ellis',rel:'Daughter',dob:'2021-09-02',citizen:'Yes',buysFood:'Yes'},{id:uid(),name:'Leo Ellis',rel:'Son',dob:'2024-02-11',citizen:'Yes',buysFood:'Yes'}];
+ s.profile.incomes=[{id:uid(),who:'Jordan',source:'Job',amount:'540',freq:'Every 2 weeks'}];
+ s.docs=[{id:'s1',name:'birth-certificate.jpg',mime:'image/svg+xml',size:84000,tags:['birth'],added:'2026-12-01'},{id:'s2',name:'spire-bill-nov.pdf',mime:'image/svg+xml',size:120000,tags:['utilBill','residency'],added:'2026-12-03'},{id:'s3',name:'paystubs-nov.jpg',mime:'image/svg+xml',size:96000,tags:['paystub'],added:'2026-12-05'}];
+ const svg=t=>enc.encode(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="380"><rect width="600" height="380" fill="#f1f1ee"/><text x="30" y="60" font-family="sans-serif" font-size="28">Sample document</text><text x="30" y="110" font-family="sans-serif" font-size="20">${t}</text></svg>`);
+ s.docs.forEach(d=>mem.set('doc:'+d.id,{raw:svg(d.name)}));
+ s.apps={snap:{status:'Interview scheduled',conf:'',next:'Phone interview with FSD',nextDate:'2026-12-18',notes:'',log:[{d:'2026-12-04',t:'Status: Submitted'},{d:'2026-12-09',t:'Status: Interview scheduled'}]},liheap:{status:'Submitted',conf:'',next:'Watch the mail for a decision letter',nextDate:'2027-01-05',notes:'',log:[{d:'2026-12-06',t:'Status: Submitted'}]},cc:{status:'Gathering info',conf:'',next:'Get employer to sign verification form',nextDate:'2026-12-15',notes:'',log:[]}};
+ return s}
+
+start();
+}
+</script>
+</body>
+</html>
